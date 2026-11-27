@@ -17,6 +17,8 @@ const initial = () => ({
   rxUploads: [],       // prescriptions uploaded from the home page
   reviews: [],         // ratings written by patients
   reminders: [],       // medicine reminders
+  banners: [],         // admin-managed slider banners (home, medicines, doctors, labs)
+  payouts: [],         // payouts recorded by the admin to partners
   theme: null,
 });
 

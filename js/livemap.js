@@ -187,6 +187,7 @@ const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000));
 /** Where the location shown on the map comes from. */
 export const srcText = (g) => (g ? `📡 Live GPS · ±${g.acc} m · ${ago(g.at)}${g.kmh ? ` · ${g.kmh} km/h` : ''}` : `Simulated location (demo time-lapse ×${TIMELAPSE})`);
 function orderStage(o, shop, rider, drop, rideMin, youKm) {
+  if (o.status === 'cancelled') return { stage: 'cancelled', text: 'Order cancelled', min: 0, shop: 'Cancelled', rider: '—' };
   if (o.status === 'delivered') return { stage: 'delivered', text: 'Delivered — get well soon 💙', min: 0, shop: 'Order handed over ✓', rider: rider ? `${rider.name} delivered your order ✓` : 'Delivered ✓' };
   if (o.status === 'placed') return { stage: 'placed', text: `Waiting for ${shop.name} to accept your order`, min: 8 + rideMin, shop: `Received your order · ${youKm} km from you`, rider: 'Not assigned yet — we assign one as soon as the pharmacy accepts' };
   if (o.status === 'accepted' || !rider) return { stage: 'searching', text: 'Packing your medicines · finding a delivery partner', min: 6 + rideMin, shop: 'Accepted ✓ · packing your medicines', rider: '🔎 Searching for the nearest delivery partner…' };

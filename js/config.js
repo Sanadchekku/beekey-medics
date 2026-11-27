@@ -14,4 +14,28 @@ export const CONFIG = {
   // Client-testing helpers: "▶ Simulate next step", "Reset demo data", demo OTP 1234 hints.
   // Set to false for the public launch (after real SMS OTP is connected).
   demoTools: true,
+
+  // "Chat with us" on WhatsApp: country code + number, digits only (e.g. 919876543210).
+  whatsapp: '919000000000',
+  supportEmail: 'support@beekeymedics.com',
+
+  // Shown on the policy pages. ⚠️ Replace with your registered company details and have
+  // the policies reviewed by a lawyer before launch.
+  company: {
+    legalName: 'Beekey Medics (operator name to be confirmed)',
+    address: 'Registered office address, Kerala, India',
+    grievanceOfficer: 'Grievance Officer name',
+    grievanceEmail: 'grievance@beekeymedics.com',
+  },
+
+  // Platform commission kept by Beekey (the rest is paid out to the partner).
+  commission: {
+    shop: 0.10,      // 10 % of medicine sales
+    doctor: 0.15,    // 15 % of consultation fees
+    lab: 0.15,       // 15 % of test bookings
+  },
+  // Delivery partners earn per completed delivery.
+  riderPay: { base: 30, perKm: 5 },
+  // Customers can request a return within this many days of delivery.
+  returnDays: 7,
 };

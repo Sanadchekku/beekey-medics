@@ -3,12 +3,14 @@ import { DOCTORS, MEDICINES, SHOPS, DELIVERY, LABS, TESTS, byId } from './data.j
 import { store, now, customers } from './store.js';
 import { gpsStart, gpsStop, gpsSharing, gpsResume } from './livemap.js';
 import { doctorAvatar, labArt } from './icons-care.js';
+import { earningsSection, summary } from './earnings.js';
+import { shopReturns } from './care.js';
 import {
   esc, inr, S, fmtDate, fmtTime, openModal, closeModal, toast, render, ROLES,
   createMedicineOrder, advanceOrder, showPrescription,
 } from './app.js';
 
-const statusLabel = { placed: 'New order', accepted: 'Packing', ready: 'Awaiting rider', picked: 'Out for delivery', delivered: 'Delivered' };
+const statusLabel = { placed: 'New order', accepted: 'Packing', ready: 'Awaiting rider', picked: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' };
 
 function shell(role, me, stats, body) {
   const r = ROLES[role];
@@ -47,8 +49,9 @@ function doctorDash(me) {
       const o = a.orderId && S().orders.find((x) => x.id === a.orderId);
       return `<div class="row-card card"><div class="rc-main"><span class="avatar sm letter">${esc(a.patient.name[0]).toUpperCase()}</span><div><b>${esc(a.patient.name)}</b><p class="muted small">${fmtDate(a.date)} · ${a.slot}${o ? ` · 💊 sent to ${esc(byId(SHOPS, o.shopId).name)} — ${statusLabel[o.status]}` : ''}</p></div></div>
       <div class="rc-actions"><button class="btn btn-sm btn-ghost" data-act="view-rx" data-id="${a.id}">📄 Prescription</button></div></div>`;
-    }).join('') : emptyDash('✅', 'Nothing here yet', 'Completed consultations and the prescriptions you wrote will be listed here.')}</div>`;
-  return shell('doctor', me, [[up.length, 'Upcoming'], [up.filter((a) => a.date === today).length, 'Today'], [done.length, 'Completed'], [inr(done.reduce((s, a) => s + a.fee, 0)), 'Earned']], body);
+    }).join('') : emptyDash('✅', 'Nothing here yet', 'Completed consultations and the prescriptions you wrote will be listed here.')}</div>
+    ${earningsSection('doctor', me)}`;
+  return shell('doctor', me, [[up.length, 'Upcoming'], [up.filter((a) => a.date === today).length, 'Today'], [done.length, 'Completed'], [inr(summary('doctor', me.id).earned), 'Earned']], body);
 }
 
 let rx = null; // draft prescription
@@ -82,7 +85,7 @@ const keepNotes = () => { const n = document.getElementById('rx-notes'); if (n) 
 /* ─────────────── Medical shop ─────────────── */
 function shopDash(me) {
   const orders = S().orders.filter((o) => o.shopId === me.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const active = orders.filter((o) => o.status !== 'delivered');
+  const active = orders.filter((o) => o.status !== 'delivered' && o.status !== 'cancelled');
   const done = orders.filter((o) => o.status === 'delivered');
   const card = (o) => {
     const appt = o.appointmentId && S().appointments.find((a) => a.id === o.appointmentId);
@@ -94,7 +97,7 @@ function shopDash(me) {
       ${appt ? `<p class="small">📄 Prescribed by ${esc(byId(DOCTORS, appt.doctorId).name)} <button class="link" data-act="view-rx" data-id="${appt.id}">view</button></p>` : o.rxFile ? `<p class="small">📄 Customer uploaded: ${esc(o.rxFile)}</p>` : ''}
       ${rider ? `<p class="small">🛵 Rider: ${esc(rider.name)}</p>` : ''}
       <div class="oc-foot"><span>${inr(o.total)} · COD</span>
-        ${o.status === 'placed' ? `<button class="btn btn-sm btn-primary" data-act="p-advance" data-id="${o.id}">Accept order</button>` : ''}
+        ${o.status === 'placed' ? `<span class="rc-actions"><button class="btn btn-sm btn-ghost danger" data-act="shop-decline" data-id="${o.id}">Decline</button><button class="btn btn-sm btn-primary" data-act="p-advance" data-id="${o.id}">Accept order</button></span>` : ''}
         ${o.status === 'accepted' ? `<button class="btn btn-sm btn-primary" data-act="p-advance" data-id="${o.id}">Packed · call rider</button>` : ''}
       </div></div>`;
   };
@@ -102,6 +105,8 @@ function shopDash(me) {
     <h2>Live orders</h2>
     <div class="grid grid-orders">${active.length ? active.map(card).join('') : emptyDash('🏪', 'No live orders', 'Orders from customers in your hex zone show up here. Out-of-stock items route customers to the next nearest shop.')}</div>
     ${done.length ? `<h2>Delivered</h2><div class="grid grid-orders">${done.slice(0, 6).map(card).join('')}</div>` : ''}
+    ${shopReturns(me)}
+    ${earningsSection('shop', me)}
     <h2>Stock alerts</h2>
     <div class="card"><p class="muted small">These items are marked out of stock, so the hex search skips your shop for orders containing them.</p>
     <div class="chips">${me.out.length ? me.out.map((id) => `<span class="chip">⚠️ ${esc(byId(MEDICINES, id).name)}</span>`).join('') : '<span class="chip on">✅ Everything in stock</span>'}</div></div>`;
@@ -138,14 +143,15 @@ function deliveryDash(me) {
         <div class="deliver-map"><div class="live-map" data-livemap="rider:${me.id}:${o.id}"></div><small class="muted map-src" data-live="rnav-src:${o.id}"></small></div>
       </div>`;
     }).join('') : emptyDash('🛵', 'No active deliveries', 'When a pharmacy near you packs an order, you are auto-assigned by hex search and it appears here.')}</div>
-    ${done.length ? `<h2>Completed today</h2><div class="row-list">${done.map((o) => `<div class="row-card card"><div class="rc-main"><span>✅</span><div><b>#${o.id} · ${esc(o.customer.name)}</b><p class="muted small">Delivered ${fmtTime(o.timeline.at(-1).at)}</p></div></div><span class="price">+ ₹30</span></div>`).join('')}</div>` : ''}`;
-  return shell('delivery', me, [[active.length, 'Active'], [done.length, 'Delivered'], [inr(done.length * 30), 'Earnings'], ['4.9 ★', 'Rating']], body);
+    ${earningsSection('delivery', me)}
+    ${done.length ? `<h2>Completed deliveries</h2><div class="row-list">${done.map((o) => `<div class="row-card card"><div class="rc-main"><span>✅</span><div><b>#${o.id} · ${esc(o.customer.name)}</b><p class="muted small">Delivered ${fmtTime(o.timeline.at(-1).at)}</p></div></div></div>`).join('')}</div>` : ''}`;
+  return shell('delivery', me, [[active.length, 'Active'], [done.length, 'Delivered'], [inr(summary('delivery', me.id).earned), 'Earned'], [inr(summary('delivery', me.id).balance), 'Balance due']], body);
 }
 
 /* ─────────────── Lab ─────────────── */
 function labDash(me) {
   const bookings = S().labBookings.filter((b) => b.labId === me.id).sort((a, b) => (a.date + a.slot).localeCompare(b.date + b.slot));
-  const open = bookings.filter((b) => b.status !== 'report');
+  const open = bookings.filter((b) => b.status !== 'report' && b.status !== 'cancelled');
   const done = bookings.filter((b) => b.status === 'report');
   const row = (b) => `<div class="row-card card">
     <div class="rc-main"><span class="test-icon">${labArt(byId(TESTS, b.testId).cat, 44)}</span><div><b>${esc(byId(TESTS, b.testId).name)}</b>
@@ -159,6 +165,7 @@ function labDash(me) {
   const body = `
     <h2>Bookings</h2><div class="row-list">${open.length ? open.map(row).join('') : emptyDash('🧪', 'No pending bookings', 'Bookings appear when customers pick your lab for a test.')}</div>
     ${done.length ? `<h2>Reports delivered</h2><div class="row-list">${done.map(row).join('')}</div>` : ''}
+    ${earningsSection('lab', me)}
     <h2>Your price list</h2>
     <div class="card price-table">${Object.entries(me.prices).map(([id, p]) => {
       const all = LABS.map((l) => l.prices[id]).filter(Boolean); const min = Math.min(...all);

@@ -7,6 +7,9 @@ import { BRANCHES, branchOf, fromLatLng } from './hex.js';
 import { cloud, cloudConfigured } from './db.js';
 import { esc, inr, S, openModal, closeModal, toast, render, ROLES, fmtDate } from './app.js';
 import { doctorAvatar, specArt, labArt } from './icons-care.js';
+import { bannerAdmin } from './banners.js';
+import { adminReturns, pendingReturns } from './care.js';
+import { adminPayouts, payoutsDue } from './earnings.js';
 
 const ADMIN_USER = 'admin';
 const ADMIN_PASS = 'beekey@2026';
@@ -170,11 +173,18 @@ export function renderAdmin() {
   const all = Object.keys(NETWORK_KINDS).flatMap((k) => net[k].filter((p) => p.status !== 'removed'));
   const count = (k) => net[k].filter((p) => p.status !== 'removed').length;
   const live = st.orders.filter((o) => o.status === 'ready' || o.status === 'picked');
-  const tabs = [['pending', '📥 Pending', apps.length], ['map', '🗺️ Live map', live.length], ...Object.keys(NETWORK_KINDS).map((k) => [k, `${ROLES[k].icon} ${KIND_LABEL[k]}`, count(k)])];
+  const tabs = [['pending', '📥 Pending', apps.length], ['map', '🗺️ Live map', live.length], ...Object.keys(NETWORK_KINDS).map((k) => [k, `${ROLES[k].icon} ${KIND_LABEL[k]}`, count(k)]),
+    ['banners', '🖼️ Banners', (st.banners || []).filter((b) => b.status === 'active').length], ['returns', '↩️ Returns', pendingReturns()], ['payouts', '💰 Payouts', payoutsDue()]];
   let body;
   if (state.tab === 'pending') {
     body = apps.length ? `<div class="row-list">${apps.map(applicationCard).join('')}</div>`
       : `<div class="empty small-empty"><div class="empty-icon">📭</div><h3>No pending applications</h3><p class="muted">“Apply to join” requests from the Partner page appear here for verification.</p></div>`;
+  } else if (state.tab === 'banners') {
+    body = bannerAdmin();
+  } else if (state.tab === 'returns') {
+    body = adminReturns();
+  } else if (state.tab === 'payouts') {
+    body = adminPayouts();
   } else if (state.tab === 'map') {
     body = `<div class="card map-card"><div class="map-head"><b>Network & live trips</b><span class="muted small"><span class="live-dot"></span> ${live.length} active deliver${live.length === 1 ? 'y' : 'ies'} · ${NETWORK_KINDS.delivery.length} riders online</span></div>
       <div class="branch-tabs">${BRANCHES.map((b) => `<button class="chip ${state.branch === b.id ? 'on' : ''}" data-act="admin-branch" data-id="${b.id}">📍 ${b.name} <small>${[...NETWORK_KINDS.shop, ...NETWORK_KINDS.lab, ...NETWORK_KINDS.delivery].filter((p) => branchOf(p).id === b.id).length}</small></button>`).join('')}</div>
@@ -193,7 +203,7 @@ export function renderAdmin() {
   <section class="dash-hero">
     <div class="wrap dash-head">
       <div class="dash-id"><span class="role-icon">🛡️</span><div><span class="eyebrow">Admin console</span><h1>Beekey network</h1><p class="muted">Verify partners before patients can see them.</p><p class="small">${cloud.on ? '☁️ <b>Shared database connected</b> — changes reach every phone instantly' : cloudConfigured() ? `⚠️ <b>Database unreachable</b> — working on this device only${cloud.error ? ` (${esc(cloud.error)})` : ''}` : '📱 <b>Demo mode</b> — data stays on this device (add Supabase keys in js/config.js)'}</p></div></div>
-      <div class="dash-actions"><button class="btn btn-sm btn-ghost" data-act="admin-logout">Log out</button></div>
+      <div class="dash-actions"><button class="btn btn-sm btn-primary" data-act="admin-add-pick">＋ Add partner</button><button class="btn btn-sm btn-ghost" data-act="admin-logout">Log out</button></div>
     </div>
     <div class="wrap stats">
       <div class="stat"><b>${all.filter((p) => p.status === 'verified').length}</b><span>Verified partners</span></div>
@@ -223,6 +233,8 @@ export const adminActions = {
   'admin-branch': ({ id }) => { state.branch = id; render(); },
   'admin-tab': ({ id }) => { state.tab = id; state.q = ''; render(); },
   'admin-add': ({ id }) => addModal(id),
+  'admin-add-pick': () => openModal(`<div class="modal-hero"><span class="role-icon">＋</span><div><h2>Add a partner</h2><p class="muted">Added by admin — live and verified immediately</p></div></div>
+    <div class="modal-body add-pick">${Object.entries(ROLES).map(([k, r]) => `<button class="card add-pick-btn" data-act="admin-add" data-id="${k}"><span>${r.icon}</span><b>${k === 'shop' ? 'Pharmacy' : r.title}</b><small class="muted">${esc(r.pitch.split('.')[0])}</small></button>`).join('')}</div>`, 'modal-login'),
   'admin-status': ({ id }) => {
     const [kind, pid, status] = id.split(':');
     updateNetwork((net) => { const p = net[kind].find((x) => x.id === pid); p.status = status; if (status === 'verified') p.verifiedOn = new Date().toLocaleDateString('en-CA'); });

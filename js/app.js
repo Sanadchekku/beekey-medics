@@ -12,6 +12,11 @@ import { CONFIG } from './config.js';
 import { connectCloud, cloud } from './db.js';
 import { mountMaps, TIMELAPSE, orderParts, askLocation, locActions } from './livemap.js';
 import { renderAdmin, adminActions, handleAdminSubmit, fieldsHTML, formData } from './admin.js';
+import { bannerSlider, mountSliders, ensureBanners, bannerActions, handleBannerSubmit } from './banners.js';
+import { smartSearch, watchMainSearch, searchActions } from './search.js';
+import { viewLegal, LEGAL_PAGES, platformNote } from './legal.js';
+import { orderCareBox, careActions, handleCareSubmit, retPill, CANCELLABLE } from './care.js';
+import { earningsActions } from './earnings.js';
 import {
   verified, starsOf, reviewsList, rateButton, forWhom, familySection, patientOf, rxUploadCard, refillCard,
   remindersView, featureActions, handleFeatureSubmit,
@@ -21,6 +26,7 @@ import {
 if (!store.get().network) store.set({ network: seedNetwork() });
 { const net = structuredClone(store.get().network); if (migrateNetwork(net)) store.set({ network: net }); } // e.g. a new branch was added
 syncNetwork(store.get().network);
+ensureBanners();
 
 /* ───────────────────────── helpers ───────────────────────── */
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -146,9 +152,8 @@ function renderChrome(path) {
       <a class="brand" href="#/">${logo(42)}<span><b>Beekey</b><i>Medics</i></span></a>
       <nav class="nav" aria-label="Main">${NAV.map(([p, l]) => `<a href="#${p}" class="${active(p)}">${l}</a>`).join('')}</nav>
       <div class="top-actions">
-        ${partner ? `<a class="btn btn-sm btn-ghost hide-sm" href="#/partner/${partner.role}">🏢 Dashboard</a>` : `<a class="btn btn-sm btn-ghost hide-sm" href="#/partner">Partner login</a>`}
-        <details class="theme-menu"><summary class="icon-btn" aria-label="Change colour theme" title="Colour theme">🎨</summary>
-          <div class="theme-pop" role="menu">${THEMES.map(([id, ic, label]) => `<button role="menuitemradio" aria-checked="${document.documentElement.dataset.theme === id}" class="${document.documentElement.dataset.theme === id ? 'on' : ''}" data-act="theme" data-id="${id}"><i class="sw sw-${id}"></i>${ic} ${label}</button>`).join('')}</div></details>
+        ${partner ? `<a class="btn btn-sm btn-ghost hide-sm" href="#/partner/${partner.role}">🏢 Dashboard</a>` : ''}
+        <button class="icon-btn top-search" data-act="search-open" aria-label="Search">🔍</button>
         <a class="icon-btn cart-btn" href="#/cart" aria-label="Cart">🛒${cartCount() ? `<span class="cart-badge">${cartCount()}</span>` : ''}</a>
         ${user
           ? `<a class="avatar-btn" href="#/profile" title="${esc(user.name)}">${esc(user.name[0] || 'U').toUpperCase()}</a>`
@@ -158,7 +163,7 @@ function renderChrome(path) {
   const tabs = [['/', 'Home', '🏠'], ['/medicines', 'Medicines', '💊'], ['/doctors', 'Doctors', '🩺'], ['/labs', 'Labs', '🧪'], ['/orders', 'Orders', '📦']];
   $('#tabbar').innerHTML = tabs.map(([p, l, i]) => `<a href="#${p}" class="${(p === '/' ? path === '/' : active(p) || path.startsWith(p)) ? 'active' : ''}"><span>${i}</span>${l}</a>`).join('');
   // Swiggy-style floating bar: an order in progress is always one tap away.
-  const live = user && !path.startsWith('/track') && !path.startsWith('/partner') && !path.startsWith('/admin') && S().orders.filter((o) => o.userId === user.id && o.status !== 'delivered').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const live = user && !path.startsWith('/track') && !path.startsWith('/partner') && !path.startsWith('/admin') && S().orders.filter((o) => o.userId === user.id && o.status !== 'delivered' && o.status !== 'cancelled').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   let bar = document.getElementById('order-bar');
   if (!bar) { bar = Object.assign(document.createElement('a'), { id: 'order-bar', className: 'order-bar' }); document.body.append(bar); }
   bar.hidden = !live;
@@ -166,15 +171,26 @@ function renderChrome(path) {
     bar.href = `#/track/${live.id}`;
     bar.innerHTML = `<span class="ob-ico">${live.riderId && live.status !== 'accepted' ? '🛵' : '🏪'}</span><span class="ob-txt"><small>Order #${esc(live.id.slice(-6))} · ${STATUS[live.status][0]}</small><b data-live="order:${live.id}">${esc(orderParts(live).text)}</b></span><span class="ob-eta" data-live="order-min:${live.id}"></span><span class="ob-go">Track →</span>`;
   }
+  document.body.classList.toggle('has-orderbar', !!live);
+  // WhatsApp chat button for customers (hidden on partner/admin screens)
+  let wa = document.getElementById('wa-float');
+  if (!wa) { wa = Object.assign(document.createElement('a'), { id: 'wa-float', className: 'wa-float', target: '_blank', rel: 'noopener' }); wa.setAttribute('aria-label', 'Chat with us on WhatsApp'); wa.innerHTML = `${WA_ICON}<span>Chat with us</span>`; document.body.append(wa); }
+  wa.href = waLink();
+  wa.hidden = path.startsWith('/partner') || path.startsWith('/admin');
   $('#footer').innerHTML = `
     <div class="wrap footer-in">
-      <div class="footer-brand">${logo(48)}<div><b>Beekey Medics</b><p>Your neighbourhood health hive — local pharmacies, trusted doctors and labs, connected.</p></div></div>
-      <div><h4>Services</h4><a href="#/medicines">Order medicines</a><a href="#/doctors">Online consultation</a><a href="#/labs">Lab tests</a></div>
-      <div><h4>Partners</h4><a href="#/partner">Join as doctor</a><a href="#/partner">List your pharmacy</a><a href="#/partner">Become a delivery partner</a></div>
-      <div><h4>Help</h4><a href="#/orders">Track order</a><a href="#/profile">Account</a><span class="muted small">Not for emergencies — call 108.</span><a href="#/admin">🛡️ Admin</a></div>
+      <div class="footer-brand">${logo(48)}<div><b>Beekey Medics</b><p>Medicines, online doctor consultations and lab tests from trusted local partners.</p>
+        <a class="wa-link" href="${waLink()}" target="_blank" rel="noopener">${WA_ICON} Chat on WhatsApp</a></div></div>
+      <div><h4>Services</h4><a href="#/medicines">Order medicines</a><a href="#/doctors">Online consultation</a><a href="#/labs">Lab tests</a><a href="#/orders">Track order</a></div>
+      <div><h4>For partners</h4>${Object.entries(ROLES).map(([k, r]) => `<button class="foot-link" data-act="partner-login" data-id="${k}">${r.icon} ${r.title} login</button>`).join('')}<a href="#/partner">🤝 Join as a partner</a><a href="#/admin">🛡️ Admin</a></div>
+      <div><h4>Help & policies</h4>${LEGAL_PAGES.map(([id, label]) => `<a href="#/legal/${id}">${label}</a>`).join('')}<a href="mailto:${esc(CONFIG.supportEmail)}">✉️ ${esc(CONFIG.supportEmail)}</a></div>
     </div>
-    <div class="wrap footer-base"><span>© ${new Date().getFullYear()} Beekey Medics</span><span>Photos from <a href="https://unsplash.com" target="_blank" rel="noopener" class="inline-link">Unsplash</a> · Made with care for healthier neighbourhoods</span></div>`;
+    <div class="wrap footer-note"><p>${platformNote()}</p><p>⚠️ Not for emergencies — call <b>108</b>.</p></div>
+    <div class="wrap footer-base"><span>© ${new Date().getFullYear()} Beekey Medics</span><span>Photos from <a href="https://unsplash.com" target="_blank" rel="noopener" class="inline-link">Unsplash</a></span></div>`;
 }
+
+const WA_ICON = '<svg class="wa-ic" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.8S23.2 3 16 3zm0 23.4c-2.1 0-4.1-.6-5.8-1.6l-.4-.2-3.8 1.2 1.2-3.7-.3-.4c-1.2-1.8-1.8-3.8-1.8-5.9C5.1 9.9 10 5.2 16 5.2s10.9 4.7 10.9 10.6S22 26.4 16 26.4zm6-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.9 8.9 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.1-1.2 2.7 1.2 3.1 1.4 3.3 2.3 3.6 5.6 5c2.1.9 2.9 1 4 .8.6-.1 1.9-.8 2.2-1.5s.3-1.3.2-1.5-.3-.3-.6-.4z"/></svg>';
+export const waLink = (text = 'Hi Beekey Medics, I need help with') => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
 
 /* ───────────────────────── shared pieces ───────────────────────── */
 const sectionHead = (title, sub, link) => `<div class="section-head"><div><h2>${title}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${link ? `<a class="see-all" href="${link[0]}">${link[1]} →</a>` : ''}</div>`;
@@ -215,110 +231,50 @@ function empty(icon, title, text, cta) {
 /* ───────────────────────── views ───────────────────────── */
 const ui = { medCat: 'all', medForm: '', medQ: '', docFor: null, docDate: null, docSlot: null, symptoms: '', labId: null, labDate: null, labSlot: null, homeCollect: true, ordersTab: 'medicines', search: '' };
 
-/* ───────── home hero slideshow: the hexagon photo changes every 6 seconds ───────── */
-const HERO_SLIDES = [
-  ['Smiling doctor talking with a patient'], ['Friendly doctor with a stethoscope'], ['Doctor consulting a patient over video call'],
-  ['Pharmacist picking medicines'], ['Doctor examining a child'], ['Microscope in a diagnostic lab'],
-];
-const HERO_MS = 6000;
-let heroIdx = 0, heroPausedUntil = 0;
-function showHeroSlide(i) {
-  heroIdx = (i + HERO_SLIDES.length) % HERO_SLIDES.length;
-  const box = document.querySelector('.hero-photo');
-  if (!box) return;
-  box.querySelectorAll('img').forEach((img, k) => img.classList.toggle('on', k === heroIdx));
-  box.setAttribute('aria-label', HERO_SLIDES[heroIdx][0]);
-  document.querySelectorAll('.hero-dots button').forEach((b, k) => { b.classList.toggle('on', k === heroIdx); b.setAttribute('aria-selected', k === heroIdx); });
-}
-setInterval(() => {
-  if (document.hidden || Date.now() < heroPausedUntil || !document.querySelector('.hero-photo')) return;
-  if (document.querySelector('.hero-art:hover')) return; // pause while the user is looking
-  showHeroSlide(heroIdx + 1);
-}, HERO_MS);
-
 function viewHome() {
   const { user } = S();
-  const hi = user ? `Hi ${esc(user.name.split(' ')[0])} 👋` : 'Your health hive';
   return `
-  <section class="hero">
-    <div class="hive-bg" aria-hidden="true"></div>
-    <div class="wrap hero-in">
-      <div class="hero-copy reveal">
-        <span class="eyebrow">${hi}</span>
-        <h1>Healthcare that comes <em>buzzing</em> to your door.</h1>
-        <p class="lead">Medicines from the nearest pharmacy, online doctor consultations over Google Meet and lab tests at the best price — all from trusted local partners.</p>
-        <form class="hero-search" data-form="search" role="search">
-          <span aria-hidden="true">🔍</span>
-          <input name="q" placeholder="Search medicines, doctors, lab tests…" autocomplete="off" />
-          <button class="btn btn-primary">Search</button>
-        </form>
-        <div class="hero-chips"><a href="#/doctors/general" class="chip">🤒 Fever</a><a href="#/medicines/cold" class="chip">🤧 Cold & cough</a><a href="#/labs/fullbody" class="chip">🧬 Full body checkup</a><a href="#/doctors/dermatology" class="chip">✨ Skin</a></div>
+  <section class="home-top">
+    <div class="wrap home-top-in">
+      <div class="home-search">
+        <p class="hello">${user ? `Hi ${esc(user.name.split(' ')[0])} 👋` : 'Hello 👋'}</p>
+        <h1>Medicines, doctors & lab tests</h1>
+        ${smartSearch({ scope: 'all' })}
+        <div class="quick-chips">${[['🤒 Fever', '#/medicines/fever'], ['🤧 Cold & cough', '#/medicines/cold'], ['🧬 Full body checkup', '#/labs/fullbody'], ['🩺 General physician', '#/doctors/general']].map(([l, h]) => `<a class="chip" href="${h}">${l}</a>`).join('')}</div>
       </div>
-      <div class="hero-art reveal">
-        <div class="hex-stack">
-          <div class="hero-photo" role="img" aria-label="${esc(HERO_SLIDES[heroIdx][0])}">${HERO_SLIDES.map(([alt], i) => `<img class="${i === heroIdx ? 'on' : ''}" src="assets/photos/hero-${i + 1}.webp" alt="" ${i ? 'loading="lazy"' : ''} decoding="async" data-alt="${esc(alt)}" />`).join('')}</div>
-          <div class="hex h1">${medArt(byId(MEDICINES, 'm1'), 70)}</div>
-          <div class="hex h2">${specArt('general', 62)}</div>
-          <div class="hex h3">${labArt('blood', 64)}</div>
-        </div>
-        <div class="float-card fc1"><b>🛵 18 min</b><span>avg. delivery from nearest shop</span></div>
-        <div class="float-card fc2"><b>📹 Google Meet</b><span>video consults from home</span></div>
-        <div class="hero-dots" role="tablist" aria-label="Choose photo">${HERO_SLIDES.map(([alt], i) => `<button role="tab" class="${i === heroIdx ? 'on' : ''}" aria-selected="${i === heroIdx}" aria-label="${esc(alt)}" data-act="hero-go" data-id="${i}"></button>`).join('')}</div>
-      </div>
+      <div class="home-banner">${bannerSlider('home', 'hero-slider')}</div>
     </div>
   </section>
 
-  <section class="wrap section">
+  <section class="wrap section tight">
     <div class="service-grid">
-      <a href="#/medicines" class="service svc-med reveal">${photo('home-medicines', 'Pharmacist picking medicines from a pharmacy shelf', medArt(byId(MEDICINES, 'm1'), 40), 'ph svc-photo')}<h3>Order Medicines</h3><p>From the closest pharmacy in our hive. Delivered fast.</p><span class="svc-go">Shop now →</span></a>
-      <a href="#/doctors" class="service svc-doc reveal">${photo('home-doctor', 'Doctor consulting a patient over a video call', specArt('general', 40), 'ph svc-photo')}<h3>Consult a Doctor</h3><p>Video consult on Google Meet. Prescription in minutes.</p><span class="svc-go">Find doctors →</span></a>
-      <a href="#/labs" class="service svc-lab reveal">${photo('home-lab', 'Microscope in a diagnostic laboratory', labArt('blood', 40), 'ph svc-photo')}<h3>Book Lab Tests</h3><p>Compare lab prices. Home sample collection.</p><span class="svc-go">Book a test →</span></a>
+      <a href="#/medicines" class="service svc-med">${photo('home-medicines', 'Pharmacist picking medicines', medArt(byId(MEDICINES, 'm1'), 40), 'ph svc-photo')}<h3>Order Medicines</h3><p>From the nearest pharmacy</p><span class="svc-go">Order now →</span></a>
+      <a href="#/doctors" class="service svc-doc">${photo('home-doctor', 'Doctor on a video call', specArt('general', 40), 'ph svc-photo')}<h3>Consult a Doctor</h3><p>Online on Google Meet</p><span class="svc-go">Consult now →</span></a>
+      <a href="#/labs" class="service svc-lab">${photo('home-lab', 'Diagnostic laboratory', labArt('blood', 40), 'ph svc-photo')}<h3>Book Lab Tests</h3><p>Home sample collection</p><span class="svc-go">Book now →</span></a>
     </div>
   </section>
 
-  <section class="wrap section">${rxUploadCard()}</section>
+  <section class="wrap section tight">${rxUploadCard()}</section>
   ${refillCard()}
 
   <section class="wrap section">
-    ${sectionHead('How the hive works', 'From consult to doorstep — one smooth flow')}
-    <ol class="flow">
-      <li class="flow-step reveal"><span>1</span><b>Consult online</b><p>Pick a specialist and a slot. Join over Google Meet.</p></li>
-      <li class="flow-step reveal"><span>2</span><b>Get your prescription</b><p>The doctor uploads or types your medicines right after the call.</p></li>
-      <li class="flow-step reveal"><span>3</span><b>Nearest pharmacy</b><p>Our hex search finds the closest shop that has everything in stock.</p></li>
-      <li class="flow-step reveal"><span>4</span><b>Delivered to you</b><p>A Beekey rider picks it up and brings it to your door. Track it live.</p></li>
-    </ol>
+    ${sectionHead('Shop by category', '', ['#/medicines', 'See all'])}
+    <div class="cat-grid">${MED_CATEGORIES.filter((c) => c.id !== 'all').map((c) => `<a class="cat-tile" href="#/medicines/${c.id}">${photo('med-' + c.id, c.name)}<span>${c.name}</span></a>`).join('')}</div>
   </section>
 
   <section class="wrap section">
-    ${sectionHead('Consult by speciality', 'Online video consultations · in-clinic visits coming soon', ['#/doctors', 'All specialities'])}
-    <div class="scroller">${SPECIALTIES.map((s) => `<a class="spec-card card" href="#/doctors/${s.id}">${photo('spec-' + s.id, s.name + ' doctor', specArt(s.id, 34))}<b>${s.name}</b><small>${((n) => `${n} doctor${n === 1 ? '' : 's'}`)(DOCTORS.filter((d) => d.spec === s.id).length)} online</small></a>`).join('')}</div>
+    ${sectionHead('Top selling', '', ['#/medicines', 'See all'])}
+    <div class="hscroll">${MEDICINES.filter((m) => !m.rx).slice(0, 10).map(productCard).join('')}</div>
   </section>
 
   <section class="wrap section">
-    ${sectionHead('Shop by health concern', 'Pick what you need help with', ['#/medicines', 'All medicines'])}
-    <div class="scroller concern-row">${MED_CATEGORIES.filter((c) => c.id !== 'all').map((c) => `<a class="concern-tile" href="#/medicines/${c.id}">${photo('med-' + c.id, c.name)}<span>${catIcon(c.id, 16)} ${c.name}</span></a>`).join('')}</div>
+    ${sectionHead('Consult top specialists', '', ['#/doctors', 'See all'])}
+    <div class="hscroll">${SPECIALTIES.filter((s) => DOCTORS.some((d) => d.spec === s.id)).map((s) => `<a class="spec-card card" href="#/doctors/${s.id}">${photo('spec-' + s.id, s.name + ' doctor', specArt(s.id, 34))}<b>${s.name}</b><small>from ${inr(Math.min(...DOCTORS.filter((d) => d.spec === s.id).map((d) => d.fee)))}</small></a>`).join('')}</div>
   </section>
 
   <section class="wrap section">
-    ${sectionHead('Everyday essentials', 'Sourced from pharmacies near you', ['#/medicines', 'Browse all'])}
-    <div class="grid grid-products">${MEDICINES.filter((m) => !m.rx).slice(0, 8).map(productCard).join('')}</div>
-  </section>
-
-  <section class="wrap section">
-    ${sectionHead('Popular lab tests', 'Compare prices across labs in the network', ['#/labs', 'All tests'])}
-    <div class="grid grid-tests">${['t7', 't1', 't4', 't6', 't11', 't9'].map((id) => testCard(byId(TESTS, id))).join('')}</div>
-  </section>
-
-  <section class="wrap section">
-    <div class="partner-banner reveal">
-      <div><span class="eyebrow dark">Beekey Partner Network</span><h2>Doctor, lab, pharmacy or rider?<br/>Grow with the hive.</h2>
-      <p>We are a community-built network — no giant warehouses, just great local partners. Join us and reach patients nearby.</p>
-      <a class="btn btn-dark" href="#/partner">Become a partner →</a></div>
-      <div class="partner-stats">
-        <div><b>${DOCTORS.length}</b><span>Doctors</span></div><div><b>${SHOPS.length}</b><span>Pharmacies</span></div>
-        <div><b>${LABS.length}</b><span>Labs</span></div><div><b>${DELIVERY.length}</b><span>Riders</span></div>
-      </div>
-    </div>
+    ${sectionHead('Popular lab tests', '', ['#/labs', 'See all'])}
+    <div class="hscroll tests-row">${['t7', 't1', 't4', 't6', 't11', 't9'].map((id) => testCard(byId(TESTS, id))).join('')}</div>
   </section>`;
 }
 
@@ -335,10 +291,10 @@ function testCard(t) {
 function viewMedicines({ cat }) {
   ui.medCat = cat || 'all';
   return `
-  <section class="wrap section page-head">
-    <h1>Medicines & health products</h1>
-    <p class="muted">Order now — we route it to the nearest in-stock pharmacy using hexagonal search. Login is needed only at checkout.</p>
-    <div class="search-row"><span>🔍</span><input id="med-q" placeholder="Search by medicine name…" value="${esc(ui.medQ)}" autocomplete="off" /></div>
+  <section class="wrap section page-head main-page">
+    ${bannerSlider('medicines')}
+    ${smartSearch({ scope: 'medicines' })}
+    <h2 class="sub-head">Shop by category</h2>
     <div class="concern-row cat-pick" role="tablist" aria-label="Health concern">${MED_CATEGORIES.map((c) => `<button role="tab" class="concern-tile ${ui.medCat === c.id ? 'on' : ''}" aria-selected="${ui.medCat === c.id}" data-act="med-cat" data-id="${c.id}">${photo('med-' + c.id, c.name)}<span>${catIcon(c.id, 16)} ${c.name}</span></button>`).join('')}</div>
     <div class="type-row" aria-label="Browse by type">${[...new Set(MEDICINES.map((m) => m.form))].map((f) => `<button class="type-tile ${ui.medForm === f ? 'on' : ''}" data-act="med-form" data-id="${f}" aria-pressed="${ui.medForm === f}">${medArt(MEDICINES.find((m) => m.form === f), 64)}<span>${FORM_LABELS[f]}</span></button>`).join('')}</div>
     ${ui.medCat !== 'all' ? (() => { const c = byId(MED_CATEGORIES, ui.medCat); return `<div class="cat-banner slim">${photo('med-' + c.id, c.name)}<div class="cb-text"><h2>${catIcon(c.id, 22)} ${c.name}</h2><p>${MEDICINES.filter((m) => m.cat === c.id).length} products from pharmacies near you</p></div></div>`; })() : ''}
@@ -358,23 +314,36 @@ function viewMedicine({ id }) {
   const inCart = S().cart.find((c) => c.id === m.id);
   const cat = byId(MED_CATEGORIES, m.cat);
   const avail = SHOPS.filter((s) => !s.out.includes(m.id)).length;
-  const similar = MEDICINES.filter((x) => x.cat === m.cat && x.id !== m.id).slice(0, 4);
+  const similar = MEDICINES.filter((x) => x.cat === m.cat && x.id !== m.id).slice(0, 8);
+  const buy = inCart ? `${qtyStepper(m.id, inCart.qty)}<a class="btn btn-dark" href="#/cart">Go to cart →</a>` : `<button class="btn btn-primary" data-act="add" data-id="${m.id}">Add to cart</button>`;
   return `
-  <section class="wrap section">
-    <a class="back" href="#/medicines/${m.cat}">← ${cat.name}</a>
-    <div class="detail card">
-      <div class="detail-art photo">${medPhoto(m, 'med-photo big')}</div>
-      <div class="detail-info">
-        ${m.rx ? '<span class="tag-rx">Rx · Prescription required</span>' : '<span class="pill">✅ No prescription needed</span>'}
+  <section class="wrap section product-page">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="#/">Home</a><span>›</span><a href="#/medicines/${m.cat}">${esc(cat.name)}</a><span>›</span><b>${esc(m.name)}</b></nav>
+    <div class="pdp">
+      <div class="pdp-gallery card">${medPhoto(m, 'med-photo big')}${m.rx ? '<span class="tag-rx">Rx</span>' : ''}</div>
+      <div class="pdp-info">
         <h1>${esc(m.name)}</h1>
-        <p class="muted">${esc(m.brand)} · ${esc(m.pack)}</p>
-        <div class="detail-price"><span class="price big">${inr(m.price)}</span><s class="mrp">MRP ${inr(m.mrp)}</s><span class="off">${pct(m.price, m.mrp)}% off</span></div>
-        <p class="avail">🏪 In stock at <b>${avail} of ${SHOPS.length}</b> partner pharmacies near you</p>
-        <div class="detail-cta">${inCart ? qtyStepper(m.id, inCart.qty) + '<a class="btn btn-dark" href="#/cart">Go to cart →</a>' : `<button class="btn btn-primary" data-act="add" data-id="${m.id}">Add to cart</button>`}</div>
-        <p class="muted small">Please use medicines only as advised by a registered doctor.</p>
+        <p class="pdp-brand">${esc(m.brand)}</p>
+        <p class="muted">${esc(m.pack)}</p>
+        ${m.rx ? '<p class="rx-line">📄 Prescription required — upload it at checkout</p>' : ''}
+        <div class="pdp-buy card">
+          <div class="detail-price"><span class="price big">${inr(m.price)}</span><s class="mrp">MRP ${inr(m.mrp)}</s><span class="off">${pct(m.price, m.mrp)}% off</span></div>
+          <small class="muted">Inclusive of all taxes</small>
+          <div class="pack-opt"><span class="chip on">${esc(m.pack)}</span></div>
+          <div class="detail-cta">${buy}</div>
+          <p class="avail">🚚 Delivered in about 30–45 min · free delivery above ₹299</p>
+        </div>
+        <div class="seller-box card"><span>🏪</span><div><b>Sold by a licensed partner pharmacy near you</b><p class="muted small">In stock at ${avail} of ${SHOPS.length} partner pharmacies. Your order goes to the nearest one, which bills and dispenses it. <a href="#/legal/platform">Beekey is the platform</a>.</p></div></div>
       </div>
     </div>
-    ${similar.length ? `<div class="section">${sectionHead('Similar products')}<div class="grid grid-products">${similar.map(productCard).join('')}</div></div>` : ''}
+    <div class="pdp-sections">
+      <details class="card" open><summary>Product details</summary>
+        <table class="spec-table"><tr><th>Form</th><td>${FORM_LABELS[m.form]}</td></tr><tr><th>Pack size</th><td>${esc(m.pack)}</td></tr><tr><th>Brand / maker</th><td>${esc(m.brand)}</td></tr><tr><th>Category</th><td>${esc(cat.name)}</td></tr><tr><th>Prescription</th><td>${m.rx ? 'Required' : 'Not required'}</td></tr></table></details>
+      <details class="card"><summary>Safety advice</summary><ul class="small"><li>Use only as advised by a registered doctor or pharmacist.</li><li>Read the label and leaflet before use; do not exceed the stated dose.</li><li>Tell your doctor if you are pregnant, breastfeeding or taking other medicines.</li><li>Keep out of reach of children; store in a cool, dry place.</li></ul></details>
+      <details class="card"><summary>Returns & refunds</summary><p class="small">Damaged, wrong, missing or expired on delivery? Request a return within ${CONFIG.returnDays} days from My orders. Opened medicines can't be returned for safety reasons. <a href="#/legal/refunds">Full policy</a></p></details>
+    </div>
+    ${similar.length ? `<div class="section">${sectionHead('Similar products')}<div class="hscroll">${similar.map(productCard).join('')}</div></div>` : ''}
+    <div class="pdp-bar"><div><span class="price">${inr(m.price)}</span><s class="mrp">${inr(m.mrp)}</s></div><div class="pdp-bar-cta">${buy}</div></div>
   </section>`;
 }
 
@@ -393,8 +362,9 @@ function viewCart() {
   const t = cartTotals(cart);
   const needsRx = t.items.some((i) => i.rx);
   return `
-  <section class="wrap section">
-    <h1>Your cart</h1>
+  <section class="wrap section cart-page">
+    <h1>Your cart <small class="muted">${t.items.reduce((n, i) => n + i.qty, 0)} item(s)</small></h1>
+    ${t.mrp > t.sub ? `<div class="save-banner">🎉 You are saving <b>${inr(t.mrp - t.sub)}</b> on this order</div>` : ''}
     <div class="cart-layout">
       <div class="cart-items">
         ${t.items.map((i) => `<div class="cart-item card"><span class="ci-icon">${medPhoto(i)}</span><div><b>${esc(i.name)}</b> ${i.rx ? '<span class="tag-rx inline">Rx</span>' : ''}<p class="muted small">${esc(i.pack)}</p><span class="price">${inr(i.price * i.qty)}</span></div>${qtyStepper(i.id, i.qty)}</div>`).join('')}
@@ -411,17 +381,23 @@ function viewCart() {
         <div class="deliver-to">${user ? `<div class="dt-row"><span>📍 Deliver to <b>${esc(user.name)}</b></span><button class="btn btn-sm btn-ghost" data-act="loc-change">${user.loc ? 'Change' : 'Set on map'}</button></div><p class="muted small">${esc(user.address)}</p>${user.loc ? '' : '<p class="small warn-txt">You will confirm the exact location on the map before ordering.</p>'}` : '<span class="muted">📍 You will pick your delivery location on the map at checkout</span>'}</div>
         <p class="muted small">💵 Pay on delivery (online payments coming soon)</p>
         <button class="btn btn-primary btn-block" data-act="checkout">${user ? 'Place order' : 'Login & place order'}</button>
+        <p class="muted small">🏪 Sold and delivered by the nearest licensed partner pharmacy. Free cancellation until pickup · <a href="#/legal/refunds">Refund policy</a></p>
       </aside>
     </div>
+    <div class="cart-bar"><div><b>${inr(t.total)}</b><small>${t.mrp > t.sub ? `Saving ${inr(t.mrp - t.sub)}` : 'To pay'}</small></div><button class="btn btn-primary" data-act="checkout">${user ? 'Place order' : 'Login & place order'} →</button></div>
   </section>`;
 }
 
 function viewSpecialties() {
   return `
-  <section class="wrap section page-head">
-    <h1>Consult a doctor online</h1>
-    <p class="muted">Choose a speciality. All consultations happen over <b>Google Meet</b> video — in-clinic visits are coming soon.</p>
-    <div class="grid grid-specs">${SPECIALTIES.map((s) => `<a class="spec-tile card" href="#/doctors/${s.id}">${photo('spec-' + s.id, s.name + ' doctor', specArt(s.id, 40))}<b>${s.name}</b><p class="muted small">${s.blurb}</p><span class="muted small">${DOCTORS.filter((d) => d.spec === s.id).length} available · from ${inr(Math.min(...DOCTORS.filter((d) => d.spec === s.id).map((d) => d.fee)))}</span></a>`).join('')}</div>
+  <section class="wrap section page-head main-page">
+    ${bannerSlider('doctors')}
+    ${smartSearch({ scope: 'doctors' })}
+    <h2 class="sub-head">Choose a speciality</h2>
+    <div class="grid grid-specs">${SPECIALTIES.filter((s) => DOCTORS.some((d) => d.spec === s.id)).map((s) => `<a class="spec-tile card" href="#/doctors/${s.id}">${photo('spec-' + s.id, s.name + ' doctor', specArt(s.id, 40))}<b>${s.name}</b><span class="muted small">${DOCTORS.filter((d) => d.spec === s.id).length} available · from ${inr(Math.min(...DOCTORS.filter((d) => d.spec === s.id).map((d) => d.fee)))}</span></a>`).join('')}</div>
+    <h2 class="sub-head">Top rated doctors</h2>
+    <div class="doc-list">${[...DOCTORS].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 4).map(doctorCard).join('')}</div>
+    <p class="muted small center">📹 All consultations are online over Google Meet · in-clinic visits coming soon</p>
   </section>`;
 }
 
@@ -484,11 +460,15 @@ function viewDoctor({ id }) {
 
 function viewLabs() {
   return `
-  <section class="wrap section page-head">
-    <h1>Lab tests & health checkups</h1>
-    <p class="muted">Pick a test, compare prices offered by labs in our network and book home sample collection.</p>
-    <div class="grid grid-specs">${TEST_CATEGORIES.map((c) => `<a class="spec-tile card" href="#/labs/${c.id}">${photo('lab-' + c.id, c.name, labArt(c.id, 40))}<b>${c.name}</b><p class="muted small">${c.blurb}</p><span class="muted small">${TESTS.filter((t) => t.cat === c.id).length} tests</span></a>`).join('')}</div>
-    <div class="section">${sectionHead('Most booked')}<div class="grid grid-tests">${TESTS.slice(0, 9).map(testCard).join('')}</div></div>
+  <section class="wrap section page-head main-page">
+    ${bannerSlider('labs')}
+    ${smartSearch({ scope: 'labs' })}
+    <h2 class="sub-head">Popular health checkups</h2>
+    <div class="hscroll tests-row">${['t7', 't8', 't1', 't4', 't6'].map((id) => byId(TESTS, id)).filter(Boolean).map(testCard).join('')}</div>
+    <h2 class="sub-head">Find tests by health concern</h2>
+    <div class="grid grid-specs">${TEST_CATEGORIES.map((c) => `<a class="spec-tile card" href="#/labs/${c.id}">${photo('lab-' + c.id, c.name, labArt(c.id, 40))}<b>${c.name}</b><span class="muted small">${TESTS.filter((t) => t.cat === c.id).length} tests</span></a>`).join('')}</div>
+    <h2 class="sub-head">Most booked</h2>
+    <div class="grid grid-tests">${TESTS.slice(0, 9).map(testCard).join('')}</div>
   </section>`;
 }
 
@@ -554,6 +534,8 @@ const STATUS = {
   delivered: ['Delivered', 'Get well soon! 💙'],
 };
 export const STATUS_ORDER = Object.keys(STATUS);
+const CANCELLED = ['Cancelled', 'This order was cancelled'];
+const statusOf = (o) => STATUS[o.status] || CANCELLED;
 
 function viewOrders({ tab }) {
   const { user, orders, appointments, labBookings } = S();
@@ -569,10 +551,10 @@ function viewOrders({ tab }) {
       const shop = byId(SHOPS, o.shopId);
       const i = STATUS_ORDER.indexOf(o.status);
       return `<div class="order-card card">
-        <a class="oc-link" href="#/track/${o.id}"><div class="oc-top"><b>#${o.id}</b><span class="status s-${o.status}">${STATUS[o.status][0]}</span></div>
+        <a class="oc-link" href="#/track/${o.id}"><div class="oc-top"><b>#${o.id}</b><span>${o.ret ? retPill(o.ret) + ' ' : ''}<span class="status s-${o.status}">${statusOf(o)[0]}</span></span></div>
         <p class="muted small">${o.source === 'prescription' ? '📄 From your prescription · ' : o.source === 'upload' ? '📷 Uploaded prescription · ' : ''}${o.items.length + o.custom.length} item(s) · ${esc(shop.name)}</p>
-        <div class="mini-progress"><span style="--p:${(i / (STATUS_ORDER.length - 1)) * 100}%"></span></div></a>
-        <div class="oc-foot"><span>${inr(o.total)}</span><span class="oc-actions">${o.status === 'delivered' ? rateButton('shop', o.shopId, o.id, 'Rate pharmacy') : ''}${o.items.length ? `<button class="btn btn-sm btn-ghost" data-act="reorder" data-id="${o.id}">↻ Order again</button>` : ''}<a class="see-all" href="#/track/${o.id}">${o.status === 'delivered' ? 'Details' : 'Track live'} →</a></span></div>
+        ${o.status === 'cancelled' ? '' : `<div class="mini-progress"><span style="--p:${(i / (STATUS_ORDER.length - 1)) * 100}%"></span></div>`}</a>
+        <div class="oc-foot"><span>${inr(o.total)}</span><span class="oc-actions">${o.status === 'delivered' ? rateButton('shop', o.shopId, o.id, 'Rate pharmacy') : ''}${o.items.length ? `<button class="btn btn-sm btn-ghost" data-act="reorder" data-id="${o.id}">↻ Order again</button>` : ''}<a class="see-all" href="#/track/${o.id}">${o.status === 'delivered' || o.status === 'cancelled' ? 'Details' : 'Track live'} →</a></span></div>
       </div>`;
     }).join('') : empty('💊', 'No medicine orders yet', 'Orders from your cart and prescriptions appear here.', '<a class="btn btn-primary" href="#/medicines">Order medicines</a>');
   } else if (ui.ordersTab === 'consults') {
@@ -582,10 +564,10 @@ function viewOrders({ tab }) {
   } else {
     body = lists.tests.length ? lists.tests.map((b) => {
       const t = byId(TESTS, b.testId), l = byId(LABS, b.labId);
-      const st = { booked: 'Booked', enroute: 'Collector on the way', collected: 'Sample collected', report: 'Report ready' }[b.status];
+      const st = { booked: 'Booked', enroute: 'Collector on the way', collected: 'Sample collected', report: 'Report ready', cancelled: 'Cancelled' }[b.status];
       return `<div class="order-card card"><div class="oc-top"><b>${esc(t.name)}</b><span class="status s-${b.status}">${st}</span></div>
         <p class="muted small">${esc(l.name)} · ${fmtDate(b.date)} at ${b.slot} · ${b.home ? '🏠 Home collection' : '🏥 Lab visit'}${b.patient.relation && b.patient.relation !== 'You' ? ` · for ${esc(b.patient.name)}` : ''}</p>
-        <div class="oc-foot"><span>${inr(b.price)}</span><span class="oc-actions">${b.home && b.status !== 'report' ? `<a class="btn btn-sm ${b.status === 'enroute' ? 'btn-primary' : 'btn-ghost'}" href="#/track-lab/${b.id}">🛵 ${b.status === 'enroute' ? 'Track collector live' : 'Collection details'}</a>` : ''}${b.status === 'report' ? rateButton('lab', b.labId, b.id, 'Rate lab') + '<button class="btn btn-sm btn-dark" data-act="view-report" data-id="' + b.id + '">View report</button>' : ''}</span></div></div>`;
+        <div class="oc-foot"><span>${inr(b.price)}</span><span class="oc-actions">${b.status === 'booked' ? `<button class="btn btn-sm btn-ghost danger" data-act="lab-cancel" data-id="${b.id}">Cancel</button>` : ''}${b.home && !['report', 'cancelled'].includes(b.status) ? `<a class="btn btn-sm ${b.status === 'enroute' ? 'btn-primary' : 'btn-ghost'}" href="#/track-lab/${b.id}">🛵 ${b.status === 'enroute' ? 'Track collector live' : 'Collection details'}</a>` : ''}${b.status === 'report' ? rateButton('lab', b.labId, b.id, 'Rate lab') + '<button class="btn btn-sm btn-dark" data-act="view-report" data-id="' + b.id + '">View report</button>' : ''}</span></div></div>`;
     }).join('') : empty('🧪', 'No lab bookings yet', 'Compare lab prices and book home collection.', '<a class="btn btn-primary" href="#/labs">Book a test</a>');
   }
   return `
@@ -599,10 +581,11 @@ function viewOrders({ tab }) {
 function apptCard(a) {
   const d = byId(DOCTORS, a.doctorId);
   const st = { upcoming: 'Upcoming', completed: 'Completed', cancelled: 'Cancelled' }[a.status];
+  const cancel = a.status === 'upcoming' ? `<button class="btn btn-sm btn-ghost danger" data-act="appt-cancel" data-id="${a.id}">Cancel</button>` : '';
   return `<div class="order-card card appt">
     <div class="oc-top"><div class="appt-doc"><span class="avatar sm">${doctorAvatar(d, 44)}</span><div><b>${esc(d.name)}</b><p class="muted small">${byId(SPECIALTIES, d.spec).name}</p></div></div><span class="status s-${a.status}">${st}</span></div>
     <p class="small">📅 ${fmtDate(a.date)} · ${a.slot} · 📹 Google Meet${a.patient.relation && a.patient.relation !== 'You' ? ` · for <b>${esc(a.patient.name)}</b>` : ''}</p>
-    ${a.status === 'upcoming' ? `<div class="meet-box"><code>${a.meet.replace('https://', '')}</code><a class="btn btn-sm btn-primary" href="${a.meet}" target="_blank" rel="noopener">Join Google Meet</a></div>
+    ${a.status === 'upcoming' ? `<div class="meet-box"><code>${a.meet.replace('https://', '')}</code><a class="btn btn-sm btn-primary" href="${a.meet}" target="_blank" rel="noopener">Join Google Meet</a>${cancel}</div>
       <p class="muted small">After your call, ${esc(d.name.split(' ').slice(0, 2).join(' '))} will send your prescription — medicines go straight to the nearest pharmacy.</p>` : ''}
     ${a.prescription ? `<div class="oc-foot">${rateButton('doctor', a.doctorId, a.id, 'Rate doctor')}<button class="btn btn-sm btn-ghost" data-act="view-rx" data-id="${a.id}">📄 View prescription</button>${a.orderId ? `<a class="btn btn-sm btn-dark" href="#/track/${a.orderId}">🛵 Track medicines</a>` : ''}</div>` : ''}
   </div>`;
@@ -615,23 +598,24 @@ function viewTrack({ id }) {
   const rider = o.riderId ? byId(DELIVERY, o.riderId) : null;
   const idx = STATUS_ORDER.indexOf(o.status);
   const eta = new Date(new Date(o.createdAt).getTime() + o.eta * 60e3);
-  const [title, sub] = STATUS[o.status];
+  const [title, sub] = statusOf(o);
+  const off = o.status === 'cancelled';
   return `
   <section class="wrap section">
     <a class="back" href="#/orders/medicines">← My orders</a>
     <div class="eta-banner ${o.status}">
       <div class="eta-bee">${logo(64)}</div>
       <div><span class="eyebrow dark">Order #${o.id}</span>
-      <h1>${o.status === 'delivered' ? 'Delivered! Get well soon 💙' : 'Your medicine will be delivered to you'}</h1>
-      <p>${o.status === 'delivered' ? `Delivered at ${fmtTime(o.timeline.at(-1).at)}` : `Arriving by <b>${fmtTime(eta.toISOString())}</b> · ${title} — ${sub}`}</p></div>
+      <h1>${off ? 'Order cancelled' : o.status === 'delivered' ? 'Delivered! Get well soon 💙' : 'Your medicine will be delivered to you'}</h1>
+      <p>${off ? `${o.cancel?.by === 'shop' ? 'Declined by the pharmacy' : 'Cancelled by you'} · nothing was charged` : o.status === 'delivered' ? `Delivered at ${fmtTime(o.timeline.at(-1).at)}` : `Arriving by <b>${fmtTime(eta.toISOString())}</b> · ${title} — ${sub}`}</p></div>
     </div>
     <div class="track-layout">
-      <div class="card map-card">
+      ${off ? `<div class="card map-card">${orderCareBox(o)}</div>` : `<div class="card map-card">
         <div class="map-head"><b>🗺️ Track your order</b><span class="muted small"><span class="live-dot"></span> <span data-live="order-src:${o.id}">Live · updates automatically</span></span></div>
         <div class="live-wrap"><div class="live-map" data-livemap="order:${o.id}:${o.status}"></div>
           <div class="live-card"><span class="lc-ico">${o.status === 'delivered' ? '✅' : rider && o.status !== 'accepted' ? '🛵' : '🏪'}</span><div><b data-live="order:${o.id}"></b><small class="muted">${title} — ${sub}</small></div>${o.status !== 'delivered' ? `<span class="lc-eta"><small>ETA</small><b data-live="order-min:${o.id}"></b></span>` : ''}</div></div>
         <div class="map-legend"><span><i class="lg-shop"></i>Medical shop</span><span><i class="lg-rider"></i>Delivery partner</span><span><i class="lg-home"></i>Delivery location</span><span><i class="lg-pick"></i>Partner → shop</span><span><i class="lg-drop"></i>Shop → you</span><span class="muted">Demo time-lapse ×${TIMELAPSE}</span></div>
-      </div>
+      </div>`}
       <div class="track-side">
         <div class="card trip">
           <div class="trip-row ${o.status === 'placed' ? 'now' : 'ok'}"><span class="trip-ico t-shop">🏪</span><div><small class="muted">MEDICAL SHOP</small><b>${esc(shop.name)}</b><p class="muted small">${esc(shop.area)} · ${verified('Licensed')}</p><p class="small" data-live="order-shop:${o.id}"></p></div></div>
@@ -643,7 +627,8 @@ function viewTrack({ id }) {
             const tl = o.timeline.find((x) => x.s === s);
             return `<li class="step ${i < idx ? 'done' : i === idx ? 'current' : ''}"><span class="dot"></span><div><b>${STATUS[s][0]}</b><small>${tl ? fmtTime(tl.at) : STATUS[s][1]}</small></div></li>`;
           }).join('')}</ol>
-          ${CONFIG.demoTools && o.status !== 'delivered' ? `<button class="btn btn-sm btn-ghost btn-block" data-act="simulate" data-id="${o.id}" title="Moves the order to the next stage as if the partner did it">▶ Simulate next step (demo)</button>` : ''}
+          ${CONFIG.demoTools && !off && o.status !== 'delivered' ? `<button class="btn btn-sm btn-ghost btn-block" data-act="simulate" data-id="${o.id}" title="Moves the order to the next stage as if the partner did it">▶ Simulate next step (demo)</button>` : ''}
+        ${off ? '' : `<div class="care-slot">${orderCareBox(o)}</div>`}
         </div>
         <div class="card">
           <h3>Items</h3>
@@ -653,6 +638,7 @@ function viewTrack({ id }) {
           <div class="sum-row total"><span>Total (pay on delivery)</span><span>${inr(o.total)}</span></div>
         </div>
         <details class="card hex-how"><summary>⬡ How we picked this medical shop</summary>
+          <p class="muted small">🏪 Sold & dispensed by <b>${esc(shop.name)}</b>, a licensed partner pharmacy. <a href="#/legal/platform">About the platform</a></p>
           <p class="muted small">Hex search checked ${o.rings + 1} ring${o.rings ? 's' : ''} around you and found the nearest in-stock pharmacy ${o.distanceKm.toFixed(1)} km away.</p>
           ${hexMapSVG({ customer: o.customer, shop, rider: null, rings: o.rings, allShops: SHOPS })}</details>
       </div>
@@ -802,7 +788,7 @@ const ROUTES = [
   ['/', viewHome], ['/medicines', viewMedicines], ['/medicines/:cat', viewMedicines], ['/medicine/:id', viewMedicine],
   ['/cart', viewCart], ['/doctors', viewSpecialties], ['/doctors/:spec', viewDoctorList], ['/doctor/:id', viewDoctor],
   ['/labs', viewLabs], ['/labs/:cat', viewTestList], ['/test/:id', viewTest], ['/orders', viewOrders], ['/orders/:tab', viewOrders],
-  ['/track/:id', viewTrack], ['/track-lab/:id', viewTrackLab], ['/profile', viewProfile], ['/search/:q', viewSearch], ['/partner', viewPartner], ['/partner/:role', renderDashboard], ['/admin', renderAdmin],
+  ['/track/:id', viewTrack], ['/track-lab/:id', viewTrackLab], ['/profile', viewProfile], ['/search/:q', viewSearch], ['/partner', viewPartner], ['/partner/:role', renderDashboard], ['/admin', renderAdmin], ['/legal/:page', viewLegal],
 ];
 
 const currentPath = () => (location.hash.replace(/^#/, '') || '/').split('?')[0];
@@ -829,6 +815,9 @@ export function render() {
   if (path !== lastPath) { window.scrollTo({ top: 0 }); lastPath = path; } else window.scrollTo({ top: y });
   observeReveals();
   mountMaps(main);
+  mountSliders(main);
+  watchMainSearch();
+  document.body.classList.toggle('has-actionbar', !!main.querySelector('.pdp-bar, .cart-bar'));
 }
 
 function navigate() {
@@ -876,7 +865,7 @@ export function createMedicineOrder({ user, items, custom = [], source, appointm
 /** Advances an order one stage. Assigns the nearest rider (hex search from the shop) when packed. */
 export function advanceOrder(id) {
   const o = S().orders.find((x) => x.id === id);
-  if (!o || o.status === 'delivered') return;
+  if (!o || o.status === 'delivered' || o.status === 'cancelled') return;
   const next = STATUS_ORDER[STATUS_ORDER.indexOf(o.status) + 1];
   let riderId = o.riderId;
   if (next === 'ready' && !riderId) riderId = hexSearch(byId(SHOPS, o.shopId), DELIVERY).best?.id || null;
@@ -903,15 +892,9 @@ export function showPrescription(a) {
 const actions = {
   'close-modal': () => closeModal(),
   login: () => requireLogin('', () => render()),
-  theme: ({ id }) => {
-    applyTheme(id);
-    store.set({ themeV2: id });
-    renderChrome(currentPath());
-  },
   add: ({ id }) => { setCart(id, 1); toast(`${byId(MEDICINES, id).name} added to cart`); render(); },
   inc: ({ id }) => { setCart(id, 1); render(); },
   dec: ({ id }) => { setCart(id, -1); render(); },
-  'hero-go': ({ id }) => { showHeroSlide(+id); heroPausedUntil = Date.now() + HERO_MS; },
   'med-form': ({ id }) => { ui.medForm = ui.medForm === id ? '' : id; render(); },
   'med-cat': ({ id }) => { ui.medCat = id; history.replaceState(null, '', `#/medicines/${id}`); lastPath = currentPath(); render(); },
 
@@ -1031,7 +1014,7 @@ function finishLogin(user) {
   fn ? fn() : render();
 }
 
-Object.assign(actions, partnerActions, adminActions, featureActions, locActions, {
+Object.assign(actions, partnerActions, adminActions, featureActions, locActions, bannerActions, searchActions, careActions, earningsActions, {
   'loc-change': () => requireLogin('Login to set your delivery location.', () => askLocation({ title: 'Set your delivery location', cta: 'Save location', onConfirm: () => { toast('Delivery location saved'); render(); } })),
   'lab-sim': ({ id }) => { store.set(({ labBookings }) => ({ labBookings: labBookings.map((x) => (x.id === id ? { ...x, status: 'enroute', enrouteAt: now() } : x)) })); render(); },
 });
@@ -1072,14 +1055,15 @@ document.addEventListener('change', (e) => {
 
 document.addEventListener('submit', (e) => {
   const f = e.target;
-  if (['admin-login', 'admin-add', 'review', 'family', 'reminder'].includes(f.dataset.form)) {
+  if (['admin-login', 'admin-add', 'review', 'family', 'reminder', 'banner', 'cancel', 'decline', 'return'].includes(f.dataset.form)) {
     e.preventDefault();
-    if (!handleAdminSubmit(f)) handleFeatureSubmit(f);
+    if (!handleAdminSubmit(f) && !handleBannerSubmit(f) && !handleCareSubmit(f)) handleFeatureSubmit(f);
     return;
   }
   if (f.dataset.form === 'search') {
     e.preventDefault();
     const q = new FormData(f).get('q').trim();
+    if (f.closest('#modal')) closeModal();
     if (q) location.hash = `#/search/${encodeURIComponent(q)}`;
   }
   if (f.dataset.form === 'apply') {
@@ -1108,13 +1092,13 @@ function applyTheme(id) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
   setStatusBar();
 }
-applyTheme(S().themeV2 || 'medical'); // blue & white medical theme is the default
+applyTheme('medical'); // blue & white medical theme (the colour switcher was removed)
 render();
 
 // Shared cloud database (Supabase) when config.js has keys; otherwise everything stays on this device.
 connectCloud({
   seedNetwork,
   migrate: migrateNetwork,
-  onChange: () => { syncNetwork(S().network); if (!modal.open) render(); },
+  onChange: () => { syncNetwork(S().network); ensureBanners(); if (!modal.open) render(); },
 });
 window.addEventListener('beekey:db-error', (e) => console.warn('Database:', e.detail));

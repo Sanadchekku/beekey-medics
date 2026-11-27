@@ -15,7 +15,11 @@ import { CONFIG } from './config.js';
 import { store, customers } from './store.js';
 
 // state key in the store → table name
-const SHARED = { orders: 'orders', appointments: 'appointments', labBookings: 'lab_bookings', applications: 'applications', reviews: 'reviews', rxUploads: 'rx_uploads' };
+const SHARED = { orders: 'orders', appointments: 'appointments', labBookings: 'lab_bookings', applications: 'applications', reviews: 'reviews', rxUploads: 'rx_uploads', banners: 'banners', payouts: 'payouts' };
+// Tables added by later migrations: if the SQL hasn't been run yet the app still connects and
+// keeps these on the device only (instead of failing the whole connection).
+const OPTIONAL = new Set(['banners', 'payouts']);
+const missing = new Set();
 const KEY_OF = Object.fromEntries(Object.entries(SHARED).map(([k, t]) => [t, k]));
 const CLIENT_JS = 'js/vendor/supabase-2.119.2.js';
 const GPS_KEY = 'beekey_gps';
@@ -45,7 +49,10 @@ async function fetchAll(table, order = 'created_at') {
   const out = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await sb.from(table).select('*').order(order, { ascending: true }).order(table === 'rider_locations' ? 'rider_id' : 'id').range(from, from + 999);
-    if (error) throw new Error(`${table}: ${error.message}`);
+    if (error) {
+      if (OPTIONAL.has(table)) { missing.add(table); console.warn(`[db] table ${table} not found — run the latest migration in Supabase`); return []; }
+      throw new Error(`${table}: ${error.message}`);
+    }
     out.push(...data);
     if (data.length < 1000) return out;
   }
@@ -61,6 +68,7 @@ function rowsToNetwork(rows) {
 
 /* ───────── outgoing: push what changed on this device ───────── */
 function diff(table, rows) {
+  if (missing.has(table)) return;
   const changed = rows.filter((r) => r.id && synced.get(`${table}:${r.id}`) !== stable(r.data));
   if (!changed.length) return;
   changed.forEach((r) => synced.set(`${table}:${r.id}`, stable(r.data)));
@@ -141,13 +149,15 @@ export async function connectCloud({ seedNetwork, migrate, onChange }) {
       ...Object.values(SHARED).map((t) => fetchAll(t)),
     ]);
     let network = partners.length ? rowsToNetwork(partners) : seedNetwork();
+    cloud.missing = [...missing];
     partners.forEach((r) => synced.set(`partners:${r.id}`, stable(r.data)));
     migrate(network);
     custs.forEach((r) => synced.set(`customers:${r.id}`, stable(r.data)));
     const patch = { network };
     Object.entries(SHARED).forEach(([key, table], i) => {
       cols[i].forEach((r) => synced.set(`${table}:${r.id}`, stable(r.data)));
-      patch[key] = cols[i].map((r) => r.data);
+      // A table that isn't in the database yet keeps whatever this device has.
+      patch[key] = missing.has(table) ? (store.get()[key] || []) : cols[i].map((r) => r.data);
     });
     applying = true;
     try { store.set(patch); } finally { applying = false; }
