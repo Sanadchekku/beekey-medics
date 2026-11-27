@@ -1202,3 +1202,10 @@ body.has-orderbar .wa-float { bottom: 96px; }
   .cat-grid { grid-template-columns: repeat(8, 1fr); }
   .service .svc-photo { aspect-ratio: 2.4 / 1; height: auto; }
 }
+
+/* Large monitors (1440p, ultrawide, 4K): scale the whole interface up, like browser zoom, so text,
+   cards and buttons keep comfortable proportions instead of looking tiny with huge margins.
+   Layout widths below are in zoomed pixels, so the 1680 px content cap grows with the screen. */
+@media (min-width: 2200px) { html { zoom: 1.25; } }   /* 2560 × 1440 → lays out like 2048 px */
+@media (min-width: 2900px) { html { zoom: 1.5; } }    /* 3440 ultrawide → like 2293 px */
+@media (min-width: 3600px) { html { zoom: 2; } }      /* 3840 × 2160 (4K) → like 1920 px */
