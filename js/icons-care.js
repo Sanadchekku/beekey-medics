@@ -237,6 +237,7 @@ export const LOOKS = {
 const SPEC_TINT = Object.fromEntries(Object.entries(SPEC).map(([k, v]) => [k, v[0]]));
 
 export function doctorAvatar(d, size = 76, cls = 'doc-art') {
+  if (d.photo) return `<img class="${cls} photo-av" src="${d.photo}" width="${size}" height="${size}" alt="${String(d.name).replace(/"/g, '&quot;')}" loading="lazy" />`;
   const [g, style, si, hi, glasses, beard] = LOOKS[d.id] || d.look || ['m', 'short', 2, 0];
   const skin = SKIN[si], hair = HAIR[hi];
   const [acc, accD] = T[SPEC_TINT[d.spec] === 'bear' ? 'orange' : SPEC_TINT[d.spec] || 'honey'];

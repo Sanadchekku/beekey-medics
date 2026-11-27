@@ -10,6 +10,8 @@ import { doctorAvatar, specArt, labArt } from './icons-care.js';
 import { bannerAdmin } from './banners.js';
 import { adminReturns, pendingReturns } from './care.js';
 import { adminPayouts, payoutsDue } from './earnings.js';
+import { adminProducts, pendingProducts } from './catalog.js';
+import { imageField, pickedImage } from './media.js';
 
 const ADMIN_USER = 'admin';
 const ADMIN_PASS = 'beekey@2026';
@@ -56,12 +58,16 @@ export const PARTNER_FIELDS = {
   ],
 };
 
-export function fieldsHTML(kind) {
+/** Form fields for a partner type, optionally pre-filled (admin edit). */
+export function fieldsHTML(kind, values = null) {
   return PARTNER_FIELDS[kind].map(([name, label, type, o]) => {
-    if (type === 'select') return `<label class="field"><span>${label}</span><select name="${name}">${o.options.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label>`;
-    if (type === 'checkbox') return `<label class="check"><input type="checkbox" name="${name}" ${o.checked ? 'checked' : ''} /> <span>${label}</span></label>`;
-    const attrs = ['required', 'pattern', 'maxlength', 'min', 'max', 'placeholder'].filter((k) => o[k] !== undefined).map((k) => (o[k] === true ? k : `${k}="${esc(o[k])}"`)).join(' ');
-    return `<label class="field"><span>${label}</span><input name="${name}" type="${type === 'tel' ? 'text' : type}" ${type === 'tel' ? 'inputmode="numeric"' : ''} ${attrs} /></label>`;
+    const v = values?.[name];
+    if (type === 'select') return `<label class="field"><span>${label}</span><select name="${name}">${o.options.map(([val, t]) => `<option value="${val}" ${v === val ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+    if (type === 'checkbox') return `<label class="check"><input type="checkbox" name="${name}" ${(values ? v : o.checked) ? 'checked' : ''} /> <span>${label}</span></label>`;
+    // When editing, only name and mobile stay required (older records may lack e.g. the licence no.).
+    const keep = (k) => k !== 'required' || !values || name === 'name' || name === 'phone';
+    const attrs = ['required', 'pattern', 'maxlength', 'min', 'max', 'placeholder'].filter((k) => o[k] !== undefined && keep(k)).map((k) => (o[k] === true ? k : `${k}="${esc(o[k])}"`)).join(' ');
+    return `<label class="field"><span>${label}</span><input name="${name}" type="${type === 'tel' ? 'text' : type}" ${type === 'tel' ? 'inputmode="numeric"' : ''} ${attrs} value="${esc(v ?? '')}" /></label>`;
   }).join('');
 }
 
@@ -85,7 +91,7 @@ const averagePrices = () => {
 
 /** Turn submitted form data into a partner record. */
 export function buildPartner(kind, d, status = 'verified') {
-  const base = { status, joined: new Date().toLocaleDateString('en-CA'), phone: d.phone, reg: d.reg, rating: null, reviews: 0, ...(status === 'verified' ? { verifiedOn: new Date().toLocaleDateString('en-CA') } : {}) };
+  const base = { photo: d.photo || '', status, joined: new Date().toLocaleDateString('en-CA'), phone: d.phone, reg: d.reg, rating: null, reviews: 0, ...(status === 'verified' ? { verifiedOn: new Date().toLocaleDateString('en-CA') } : {}) };
   if (kind === 'doctor') {
     const name = /^dr\.?\s/i.test(d.name) ? d.name : `Dr. ${d.name}`;
     return { ...base, id: uid('d'), name, spec: d.spec || 'general', exp: +d.exp || 0, fee: +d.fee || 299, qual: d.qual || 'MBBS',
@@ -124,6 +130,7 @@ function loginView() {
 const pill = (st) => `<span class="status s-${st === 'verified' ? 'completed' : st === 'suspended' ? 'cancelled' : 'placed'}">${STATUS_LABEL[st] || st}</span>`;
 
 function partnerIcon(kind, p) {
+  if (p.photo && kind !== 'doctor') return `<span class="admin-ic photo"><img src="${esc(p.photo)}" alt="" loading="lazy" /></span>`;
   if (kind === 'doctor') return `<span class="avatar sm">${doctorAvatar(p, 44)}</span>`;
   if (kind === 'lab') return `<span class="admin-ic">${labArt('blood', 34)}</span>`;
   return `<span class="admin-ic">${kind === 'shop' ? '🏪' : '🛵'}</span>`;
@@ -145,7 +152,7 @@ function partnerRow(kind, p) {
     <div class="rc-main">${partnerIcon(kind, p)}<div><b>${esc(p.name)}</b> ${pill(p.status)}
       <p class="muted small">${partnerDetails(kind, p)}</p>
       <p class="muted small">📞 ${esc(p.phone || '—')} · Licence/Reg: ${esc(p.reg || 'on file')} · Joined ${p.joined ? fmtDate(p.joined) : '—'}</p></div></div>
-    <div class="rc-actions">${act}<button class="btn btn-sm btn-ghost danger" data-act="admin-remove" data-id="${id}">🗑 Remove</button></div>
+    <div class="rc-actions"><button class="btn btn-sm btn-ghost" data-act="admin-edit" data-id="${id}">✏️ Edit</button><button class="btn btn-sm btn-ghost" data-act="admin-open" data-id="${id}" title="Manage this partner's dashboard (stock, prices, availability…)">Open dashboard</button>${act}<button class="btn btn-sm btn-ghost danger" data-act="admin-remove" data-id="${id}">🗑 Remove</button></div>
   </div>`;
 }
 
@@ -174,11 +181,13 @@ export function renderAdmin() {
   const count = (k) => net[k].filter((p) => p.status !== 'removed').length;
   const live = st.orders.filter((o) => o.status === 'ready' || o.status === 'picked');
   const tabs = [['pending', '📥 Pending', apps.length], ['map', '🗺️ Live map', live.length], ...Object.keys(NETWORK_KINDS).map((k) => [k, `${ROLES[k].icon} ${KIND_LABEL[k]}`, count(k)]),
-    ['banners', '🖼️ Banners', (st.banners || []).filter((b) => b.status === 'active').length], ['returns', '↩️ Returns', pendingReturns()], ['payouts', '💰 Payouts', payoutsDue()]];
+    ['products', '💊 Medicines', pendingProducts()], ['banners', '🖼️ Banners', (st.banners || []).filter((b) => b.status === 'active').length], ['returns', '↩️ Returns', pendingReturns()], ['payouts', '💰 Payouts', payoutsDue()]];
   let body;
   if (state.tab === 'pending') {
     body = apps.length ? `<div class="row-list">${apps.map(applicationCard).join('')}</div>`
       : `<div class="empty small-empty"><div class="empty-icon">📭</div><h3>No pending applications</h3><p class="muted">“Apply to join” requests from the Partner page appear here for verification.</p></div>`;
+  } else if (state.tab === 'products') {
+    body = adminProducts();
   } else if (state.tab === 'banners') {
     body = bannerAdmin();
   } else if (state.tab === 'returns') {
@@ -224,7 +233,8 @@ function addModal(kind) {
   const r = ROLES[kind];
   openModal(`
     <div class="modal-hero"><span class="role-icon">${kind === 'doctor' ? specArt('general', 40) : kind === 'lab' ? labArt('blood', 40) : r.icon}</span><div><h2>Add ${r.title.toLowerCase()}</h2><p class="muted">Added by admin — goes live as verified immediately.</p></div></div>
-    <form class="modal-body" data-form="admin-add" data-kind="${kind}">${fieldsHTML(kind)}
+    <form class="modal-body" data-form="admin-add" data-kind="${kind}">${imageField('photo', '', kind === 'doctor' ? 'Profile photo' : 'Photo', 'Optional · shown to customers')}${fieldsHTML(kind)}
+      <p class="muted small">🔐 The mobile number becomes the partner's login (mobile + OTP).</p>
       <button class="btn btn-primary btn-block">Add & verify</button></form>`, 'modal-login');
 }
 
@@ -272,7 +282,9 @@ export function handleAdminSubmit(form) {
     return true;
   }
   if (form.dataset.form === 'admin-add') {
-    const kind = form.dataset.kind, p = buildPartner(kind, formData(form), 'verified');
+    const kind = form.dataset.kind, d = formData(form);
+    if (Object.values(S().network).flat().some((x) => x.status !== 'removed' && String(x.phone || '').replace(/\D/g, '').slice(-10) === String(d.phone).slice(-10))) { toast('That mobile number is already registered to another partner', 'warn'); return true; }
+    const p = buildPartner(kind, { ...d, photo: pickedImage(d, 'photo') }, 'verified');
     updateNetwork((net) => net[kind].push(p));
     closeModal(); state.tab = kind; toast(`${p.name} added and verified`); render();
     return true;

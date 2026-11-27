@@ -28,6 +28,7 @@ The app has two modes, set in **`js/config.js`**:
 2. In the project, open **SQL Editor**. Paste and run **`supabase/migrations/20261121000000_init.sql`**, which creates the tables.
 3. Paste and run **`supabase/seed.sql`**, which adds the sample doctors, labs, pharmacies and riders for Kochi, Pune and Perinthalmanna.
    Then run **`supabase/migrations/20261127000000_banners_payouts.sql`**, which adds the banners and payouts tables (v0.3).
+   Then run **`supabase/migrations/20261128000000_products.sql`**, which adds the medicine catalogue table (v0.4).
 4. Copy the **Project URL** and **anon public key** from **Project Settings → API** into `js/config.js`. Never use the `service_role` key.
 5. Commit and push. Vercel redeploys on its own.
 6. Rebuild the phone apps so they pick up the new config: `npm run android:apk` (Android) or `npm run ios` (iOS, on a Mac).
@@ -73,6 +74,11 @@ The sample data is generated from `js/data.js`. After changing partners there, r
 | Partner earnings & payouts | Every dashboard has a **💰 Earnings** section: this week, this month, paid out, balance due, and a line per job. Beekey's commission is set in `js/config.js` (pharmacy 10 %, doctor 15 %, lab 15 %; riders ₹30 + ₹5/km). **Admin → 💰 Payouts** lists what each partner is owed and records payments |
 | Partner logins & WhatsApp | Partner logins for doctor, lab, pharmacy and rider are in the **footer**, with Join and Admin links. A green **WhatsApp** button floats on customer pages; set the number in `js/config.js` |
 | Policies | `#/legal/platform`, `terms`, `refunds`, `privacy`. They state that Beekey is a technology platform and that products and services come from the licensed partners. Notices appear in the footer, product page, cart and order page. ⚠️ This is template text: fill in `CONFIG.company` and have a lawyer review it |
+| Partner management (v0.4) | In the admin console every partner row has **✏️ Edit** (all details, **photo**, and the **login mobile**) and **Open dashboard**, which lets the admin manage that partner's stock, prices or availability on their behalf ("← Back to admin" returns). Photos for doctors, pharmacies, labs and riders show on listings, orders and dashboards |
+| Partner login | Partners sign in with their **registered mobile number + OTP** (demo OTP 1234; in demo mode a sample-account picker fills the number). Sample logins: doctors 9010000001–013, labs 9020000001–005, pharmacies 9030000001–009, riders 9000011111 / 22222 / 33333 / 44444 / 55555 |
+| Medicine catalogue | **Pharmacy → 💊 My products**: tap an item to mark it in or out of stock (orders route around it) and **＋ Add medicine** with photo, price, MRP and Rx flag; new items wait for approval. **Admin → 💊 Medicines**: approve or reject submissions, add, edit (price, MRP, photo, details), and hide or show any medicine |
+| Doctor availability | **Doctor → 🗓 My availability**: working days, online time slots (morning / afternoon / evening presets), days off, and pause all bookings. Patients see and book only those slots |
+| Lab prices | **Lab → 🧾 Tests & prices**: choose which tests to offer and set prices (with the lowest price in the network shown), plus home collection on or off |
 | Partner portal | Login or apply to join as Doctor / Lab / Medical shop / Delivery partner. Each role has its own dashboard |
 
 ### Admin console

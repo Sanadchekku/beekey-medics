@@ -19,6 +19,7 @@ const initial = () => ({
   reminders: [],       // medicine reminders
   banners: [],         // admin-managed slider banners (home, medicines, doctors, labs)
   payouts: [],         // payouts recorded by the admin to partners
+  products: [],        // medicine catalogue edits + new medicines (admin / pharmacies)
   theme: null,
 });
 

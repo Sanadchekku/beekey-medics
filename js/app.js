@@ -1,7 +1,9 @@
 import {
   SPECIALTIES, DOCTORS, MED_CATEGORIES, MEDICINES, TEST_CATEGORIES, TESTS, LABS, SHOPS, DELIVERY,
-  TIME_SLOTS, LAB_SLOTS, byId, seedNetwork, syncNetwork, migrateNetwork,
+  TIME_SLOTS, LAB_SLOTS, byId, seedNetwork, syncNetwork, migrateNetwork, syncProducts, isBuiltInMed, stocks,
 } from './data.js';
+import { catalogActions, handleCatalogSubmit } from './catalog.js';
+import { manageActions, handleManageSubmit, partnerLoginModal, availableAt, partnerPic } from './manage.js';
 import { store, uid, now, customers } from './store.js';
 import { hexSearch, hexMapSVG, etaMinutes, km } from './hex.js';
 import { renderDashboard, partnerActions } from './partner.js';
@@ -26,6 +28,7 @@ import {
 if (!store.get().network) store.set({ network: seedNetwork() });
 { const net = structuredClone(store.get().network); if (migrateNetwork(net)) store.set({ network: net }); } // e.g. a new branch was added
 syncNetwork(store.get().network);
+syncProducts(store.get().products);
 ensureBanners();
 
 /* ───────────────────────── helpers ───────────────────────── */
@@ -35,7 +38,10 @@ export const logo = (size = 40) => `<svg class="logo-mark" width="${size}" heigh
 /** Real photo (Unsplash, see assets/photos/credits.json) with an optional illustration badge. */
 export const photo = (key, alt, badge = '', cls = 'ph') => `<span class="${cls}"><img src="assets/photos/${key}.webp" alt="${esc(alt)}" loading="lazy" decoding="async" />${badge ? `<span class="ph-badge">${badge}</span>` : ''}</span>`;
 /** Realistic product photo (assets/photos/products/<id>.webp). */
-export const medPhoto = (m, cls = 'med-photo') => `<img class="${cls}" src="assets/photos/products/${m.id}.webp" alt="${esc(m.name)}" loading="lazy" decoding="async" />`;
+export const medPhoto = (m, cls = 'med-photo') => m.image
+  ? `<img class="${cls}" src="${esc(m.image)}" alt="${esc(m.name)}" loading="lazy" decoding="async" />`
+  : isBuiltInMed(m.id) ? `<img class="${cls}" src="assets/photos/products/${m.id}.webp" alt="${esc(m.name)}" loading="lazy" decoding="async" />`
+  : `<span class="${cls} med-art-ph" role="img" aria-label="${esc(m.name)}">${medArt(m, 120)}</span>`; // new product without a photo
 const THEMES = [['medical', '🩺', 'Medical'], ['honey', '🍯', 'Honey'], ['dark', '🌙', 'Night']];
 export const S = () => store.get();
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -55,8 +61,11 @@ export function nextDays(n = 6) {
 
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 function slotState(doctorId, date, slot) {
+  const d = byId(DOCTORS, doctorId);
+  if (d && !availableAt(d, date, slot)) return 'off';   // outside the doctor's chosen online hours
   const taken = S().appointments.some((a) => a.doctorId === doctorId && a.date === date && a.slot === slot && a.status !== 'cancelled');
-  if (taken || hash(doctorId + date + slot) % 4 === 0) return 'booked';
+  // Doctors who haven't set their hours yet get some demo "busy" slots so the calendar looks real.
+  if (taken || (!d?.avail && hash(doctorId + date + slot) % 4 === 0)) return 'booked';
   const today = new Date().toLocaleDateString('en-CA');
   if (date === today) {
     const [h, m] = slot.split(':').map(Number);
@@ -313,7 +322,7 @@ function viewMedicine({ id }) {
   if (!m) return viewNotFound();
   const inCart = S().cart.find((c) => c.id === m.id);
   const cat = byId(MED_CATEGORIES, m.cat);
-  const avail = SHOPS.filter((s) => !s.out.includes(m.id)).length;
+  const avail = SHOPS.filter((s) => stocks(s, m)).length;
   const similar = MEDICINES.filter((x) => x.cat === m.cat && x.id !== m.id).slice(0, 8);
   const buy = inCart ? `${qtyStepper(m.id, inCart.qty)}<a class="btn btn-dark" href="#/cart">Go to cart →</a>` : `<button class="btn btn-primary" data-act="add" data-id="${m.id}">Add to cart</button>`;
   return `
@@ -447,7 +456,7 @@ function viewDoctor({ id }) {
         <h4>Select date</h4>
         <div class="date-strip">${days.map((x) => `<button class="date-chip ${x.iso === ui.docDate ? 'on' : ''} ${hasFree(x.iso) ? '' : 'full'}" data-act="doc-date" data-id="${x.iso}"><small>${x.top}</small><b>${x.day}</b><small>${x.mon}</small></button>`).join('')}</div>
         <h4>Available slots</h4>
-        ${slots.some((s) => s.st === 'free') ? `<div class="slot-grid">${slots.map((s) => `<button class="slot ${s.st} ${ui.docSlot === s.t ? 'on' : ''}" ${s.st !== 'free' ? 'disabled' : ''} data-act="doc-slot" data-id="${s.t}">${s.t}</button>`).join('')}</div>` : '<p class="no-slots">📅 No slots left on this day — please pick another date.</p>'}
+        ${slots.some((s) => s.st === 'free') ? `<div class="slot-grid">${slots.filter((s) => s.st !== 'off').map((s) => `<button class="slot ${s.st} ${ui.docSlot === s.t ? 'on' : ''}" ${s.st !== 'free' ? 'disabled' : ''} data-act="doc-slot" data-id="${s.t}">${s.t}</button>`).join('')}</div>` : `<p class="no-slots">📅 ${slots.every((s) => s.st === 'off') ? `${esc(d.name.split(' ').slice(0, 2).join(' '))} is not available online on this day` : 'No slots left on this day'} — please pick another date.</p>`}
         ${forWhom()}
         <label class="field"><span>Describe your symptoms (optional)</span><textarea id="symptoms" rows="2" placeholder="e.g. Fever since 2 days, mild headache">${esc(ui.symptoms)}</textarea></label>
         <div class="book-foot"><div><span class="price big">${inr(d.fee)}</span><small class="muted">Consultation fee</small></div>
@@ -618,7 +627,7 @@ function viewTrack({ id }) {
       </div>`}
       <div class="track-side">
         <div class="card trip">
-          <div class="trip-row ${o.status === 'placed' ? 'now' : 'ok'}"><span class="trip-ico t-shop">🏪</span><div><small class="muted">MEDICAL SHOP</small><b>${esc(shop.name)}</b><p class="muted small">${esc(shop.area)} · ${verified('Licensed')}</p><p class="small" data-live="order-shop:${o.id}"></p></div></div>
+          <div class="trip-row ${o.status === 'placed' ? 'now' : 'ok'}"><span class="trip-ico t-shop">${partnerPic(shop, '🏪')}</span><div><small class="muted">MEDICAL SHOP</small><b>${esc(shop.name)}</b><p class="muted small">${esc(shop.area)} · ${verified('Licensed')}</p><p class="small" data-live="order-shop:${o.id}"></p></div></div>
           <div class="trip-row ${!rider || o.status === 'accepted' ? (o.status === 'placed' ? 'wait' : 'now') : o.status === 'delivered' ? 'ok' : 'now'}"><span class="trip-ico t-rider">🛵</span><div><small class="muted">DELIVERY PARTNER</small>${rider && o.status !== 'accepted' && o.status !== 'placed' ? `<b>${esc(rider.name)}</b><p class="muted small">${esc(rider.vehicle)}</p>` : '<b>Not assigned yet</b>'}<p class="small" data-live="order-rider:${o.id}"></p><p class="small away" data-live="order-away:${o.id}"></p></div>${rider && o.status !== 'delivered' && o.status !== 'accepted' ? `<a class="btn btn-sm btn-ghost" href="tel:${rider.phone.replace(/\s/g, '')}">📞 Call</a>` : ''}</div>
           <div class="trip-row ${o.status === 'delivered' ? 'ok' : 'wait'}"><span class="trip-ico t-home">🏠</span><div><small class="muted">DELIVERY LOCATION</small><b>${esc(o.customer.name)}</b><p class="muted small">${esc(o.customer.address)}</p></div></div>
         </div>
@@ -759,19 +768,6 @@ function viewPartner() {
   </section>`;
 }
 
-function partnerLoginModal(role) {
-  const r = ROLES[role];
-  openModal(`
-    <div class="modal-hero"><span class="role-icon">${r.icon}</span><div><h2>${r.title} login</h2><p class="muted">Access your Beekey partner dashboard</p></div></div>
-    <div class="modal-body">
-      <label class="field"><span>Registered account</span>
-        <select id="pl-account">${r.list.map((x) => `<option value="${x.id}">${esc(x.name)}${x.area ? ' — ' + esc(x.area) : ''}</option>`).join('')}</select></label>
-      <label class="field"><span>OTP sent to registered mobile</span><input id="pl-otp" inputmode="numeric" maxlength="4" placeholder="Demo: 1234" /></label>
-      <button class="btn btn-primary btn-block" data-act="partner-login-go" data-id="${role}">Login to dashboard</button>
-      <p class="partner-hint">Not a partner yet? <button class="link" data-act="partner-apply" data-id="${role}">Apply to join →</button></p>
-    </div>`, 'modal-login');
-}
-
 function partnerApplyModal(role) {
   const r = ROLES[role];
   openModal(`
@@ -846,7 +842,7 @@ function setCart(id, delta) {
 /** Creates a medicine order routed by hex search to the nearest pharmacy that stocks every catalogue item. */
 export function createMedicineOrder({ user, items, custom = [], source, appointmentId = null, rxFile = '' }) {
   const ids = items.map((i) => i.id);
-  let res = hexSearch(user, SHOPS, (s) => ids.every((id) => !s.out.includes(id)));
+  let res = hexSearch(user, SHOPS, (s) => ids.every((id) => stocks(s, byId(MEDICINES, id))));
   if (!res.best) res = hexSearch(user, SHOPS); // fall back to nearest shop; they can source missing items
   if (!res.best) { toast('No Beekey partner pharmacy delivers to this location yet — we are adding new branches soon', 'warn'); return null; }
   const sub = items.reduce((s, i) => s + i.price * i.qty, 0);
@@ -997,12 +993,6 @@ const actions = {
 
   'partner-login': ({ id }) => partnerLoginModal(id),
   'partner-apply': ({ id }) => partnerApplyModal(id),
-  'partner-login-go': ({ id }) => {
-    if ($('#pl-otp').value !== '1234') return toast('Incorrect OTP — the demo code is 1234', 'warn');
-    store.set({ partner: { role: id, id: $('#pl-account').value } });
-    closeModal();
-    location.hash = `#/partner/${id}`;
-  },
   'partner-logout': () => { store.set({ partner: null }); location.hash = '#/partner'; render(); },
 };
 
@@ -1014,7 +1004,7 @@ function finishLogin(user) {
   fn ? fn() : render();
 }
 
-Object.assign(actions, partnerActions, adminActions, featureActions, locActions, bannerActions, searchActions, careActions, earningsActions, {
+Object.assign(actions, partnerActions, adminActions, featureActions, locActions, bannerActions, searchActions, careActions, earningsActions, catalogActions, manageActions, {
   'loc-change': () => requireLogin('Login to set your delivery location.', () => askLocation({ title: 'Set your delivery location', cta: 'Save location', onConfirm: () => { toast('Delivery location saved'); render(); } })),
   'lab-sim': ({ id }) => { store.set(({ labBookings }) => ({ labBookings: labBookings.map((x) => (x.id === id ? { ...x, status: 'enroute', enrouteAt: now() } : x)) })); render(); },
 });
@@ -1055,9 +1045,9 @@ document.addEventListener('change', (e) => {
 
 document.addEventListener('submit', (e) => {
   const f = e.target;
-  if (['admin-login', 'admin-add', 'review', 'family', 'reminder', 'banner', 'cancel', 'decline', 'return'].includes(f.dataset.form)) {
+  if (['admin-login', 'admin-add', 'admin-edit', 'review', 'family', 'reminder', 'banner', 'cancel', 'decline', 'return', 'product', 'avail', 'lab-prices'].includes(f.dataset.form)) {
     e.preventDefault();
-    if (!handleAdminSubmit(f) && !handleBannerSubmit(f) && !handleCareSubmit(f)) handleFeatureSubmit(f);
+    if (!handleAdminSubmit(f) && !handleBannerSubmit(f) && !handleCareSubmit(f) && !handleCatalogSubmit(f) && !handleManageSubmit(f)) handleFeatureSubmit(f);
     return;
   }
   if (f.dataset.form === 'search') {
@@ -1076,7 +1066,7 @@ document.addEventListener('submit', (e) => {
 
 window.addEventListener('hashchange', navigate);
 // Keep tabs in sync: a partner acting in another tab updates the customer's tracking page live.
-window.addEventListener('storage', (e) => { if (e.key === 'beekey_medics_v1') { store.reload(); syncNetwork(S().network); if (!modal.open) render(); } });
+window.addEventListener('storage', (e) => { if (e.key === 'beekey_medics_v1') { store.reload(); syncNetwork(S().network); syncProducts(S().products); if (!modal.open) render(); } });
 
 /* ───────────────────────── installable app (PWA) ───────────────────────── */
 let installPrompt = null;
@@ -1099,6 +1089,6 @@ render();
 connectCloud({
   seedNetwork,
   migrate: migrateNetwork,
-  onChange: () => { syncNetwork(S().network); ensureBanners(); if (!modal.open) render(); },
+  onChange: () => { syncNetwork(S().network); syncProducts(S().products); ensureBanners(); if (!modal.open) render(); },
 });
 window.addEventListener('beekey:db-error', (e) => console.warn('Database:', e.detail));

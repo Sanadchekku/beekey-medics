@@ -5,8 +5,10 @@ import { gpsStart, gpsStop, gpsSharing, gpsResume } from './livemap.js';
 import { doctorAvatar, labArt } from './icons-care.js';
 import { earningsSection, summary } from './earnings.js';
 import { shopReturns } from './care.js';
+import { shopProducts } from './catalog.js';
+import { availabilitySection, labPricesSection, partnerPic } from './manage.js';
 import {
-  esc, inr, S, fmtDate, fmtTime, openModal, closeModal, toast, render, ROLES,
+  esc, inr, S, fmtDate, fmtTime, openModal, closeModal, toast, render, ROLES, medPhoto,
   createMedicineOrder, advanceOrder, showPrescription,
 } from './app.js';
 
@@ -17,9 +19,9 @@ function shell(role, me, stats, body) {
   return `
   <section class="dash-hero">
     <div class="wrap dash-head">
-      <div class="dash-id">${role === 'doctor' ? `<span class="avatar dash-avatar">${doctorAvatar(me, 84)}</span>` : role === 'lab' ? `<span class="avatar dash-avatar">${labArt('blood', 84)}</span>` : `<span class="role-icon">${r.icon}</span>`}<div><span class="eyebrow">${r.title} dashboard</span><h1>${esc(me.name)}</h1>
+      <div class="dash-id">${role === 'doctor' ? `<span class="avatar dash-avatar">${doctorAvatar(me, 84)}</span>` : me.photo ? `<span class="avatar dash-avatar">${partnerPic(me, '')}</span>` : role === 'lab' ? `<span class="avatar dash-avatar">${labArt('blood', 84)}</span>` : `<span class="role-icon">${r.icon}</span>`}<div><span class="eyebrow">${r.title} dashboard</span><h1>${esc(me.name)}</h1>
       <p class="muted">${esc(me.area || me.vehicle || me.qual || (me.nabl ? 'NABL accredited lab' : 'Partner lab'))}</p></div></div>
-      <div class="dash-actions"><span class="live-pill"><i></i>Online</span><button class="btn btn-sm btn-ghost" data-act="partner-logout">Log out</button></div>
+      <div class="dash-actions">${S().admin ? '<a class="btn btn-sm btn-primary" href="#/admin" data-act="partner-logout-admin">← Back to admin</a>' : '<span class="live-pill"><i></i>Online</span>'}<button class="btn btn-sm btn-ghost" data-act="partner-logout">Log out</button></div>
     </div>
     <div class="wrap stats">${stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
   </section>
@@ -50,6 +52,7 @@ function doctorDash(me) {
       return `<div class="row-card card"><div class="rc-main"><span class="avatar sm letter">${esc(a.patient.name[0]).toUpperCase()}</span><div><b>${esc(a.patient.name)}</b><p class="muted small">${fmtDate(a.date)} · ${a.slot}${o ? ` · 💊 sent to ${esc(byId(SHOPS, o.shopId).name)} — ${statusLabel[o.status]}` : ''}</p></div></div>
       <div class="rc-actions"><button class="btn btn-sm btn-ghost" data-act="view-rx" data-id="${a.id}">📄 Prescription</button></div></div>`;
     }).join('') : emptyDash('✅', 'Nothing here yet', 'Completed consultations and the prescriptions you wrote will be listed here.')}</div>
+    ${availabilitySection(me)}
     ${earningsSection('doctor', me)}`;
   return shell('doctor', me, [[up.length, 'Upcoming'], [up.filter((a) => a.date === today).length, 'Today'], [done.length, 'Completed'], [inr(summary('doctor', me.id).earned), 'Earned']], body);
 }
@@ -93,7 +96,7 @@ function shopDash(me) {
     return `<div class="row-card card col">
       <div class="oc-top"><b>#${o.id}</b><span class="status s-${o.status}">${statusLabel[o.status]}</span></div>
       <p class="small">👤 ${esc(o.customer.name)} · 📍 ${o.distanceKm.toFixed(1)} km · placed ${fmtTime(o.createdAt)}</p>
-      <ul class="item-list">${o.items.map((i) => `<li><img class="med-photo xs" src="assets/photos/products/${i.id}.webp" alt="" loading="lazy" />${esc(i.name)} <b>× ${i.qty}</b>${me.out.includes(i.id) ? ' <span class="warn-tag">out of stock</span>' : ''}</li>`).join('')}${o.custom.map((i) => `<li>${esc(i.name)} <small class="muted">(typed by doctor — set price on bill)</small></li>`).join('')}</ul>
+      <ul class="item-list">${o.items.map((i) => `<li>${medPhoto(byId(MEDICINES, i.id) || i, 'med-photo xs')}${esc(i.name)} <b>× ${i.qty}</b>${me.out.includes(i.id) ? ' <span class="warn-tag">out of stock</span>' : ''}</li>`).join('')}${o.custom.map((i) => `<li>${esc(i.name)} <small class="muted">(typed by doctor — set price on bill)</small></li>`).join('')}</ul>
       ${appt ? `<p class="small">📄 Prescribed by ${esc(byId(DOCTORS, appt.doctorId).name)} <button class="link" data-act="view-rx" data-id="${appt.id}">view</button></p>` : o.rxFile ? `<p class="small">📄 Customer uploaded: ${esc(o.rxFile)}</p>` : ''}
       ${rider ? `<p class="small">🛵 Rider: ${esc(rider.name)}</p>` : ''}
       <div class="oc-foot"><span>${inr(o.total)} · COD</span>
@@ -107,9 +110,7 @@ function shopDash(me) {
     ${done.length ? `<h2>Delivered</h2><div class="grid grid-orders">${done.slice(0, 6).map(card).join('')}</div>` : ''}
     ${shopReturns(me)}
     ${earningsSection('shop', me)}
-    <h2>Stock alerts</h2>
-    <div class="card"><p class="muted small">These items are marked out of stock, so the hex search skips your shop for orders containing them.</p>
-    <div class="chips">${me.out.length ? me.out.map((id) => `<span class="chip">⚠️ ${esc(byId(MEDICINES, id).name)}</span>`).join('') : '<span class="chip on">✅ Everything in stock</span>'}</div></div>`;
+    ${shopProducts(me)}`;
   return shell('shop', me, [[active.filter((o) => o.status === 'placed').length, 'New'], [active.length, 'Active'], [done.length, 'Delivered'], [inr(done.reduce((s, o) => s + o.total, 0)), 'Sales']], body);
 }
 
@@ -166,11 +167,7 @@ function labDash(me) {
     <h2>Bookings</h2><div class="row-list">${open.length ? open.map(row).join('') : emptyDash('🧪', 'No pending bookings', 'Bookings appear when customers pick your lab for a test.')}</div>
     ${done.length ? `<h2>Reports delivered</h2><div class="row-list">${done.map(row).join('')}</div>` : ''}
     ${earningsSection('lab', me)}
-    <h2>Your price list</h2>
-    <div class="card price-table">${Object.entries(me.prices).map(([id, p]) => {
-      const all = LABS.map((l) => l.prices[id]).filter(Boolean); const min = Math.min(...all);
-      return `<div class="sum-row"><span>${esc(byId(TESTS, id).name)}</span><span>${inr(p)} ${p === min ? '<span class="best">Lowest in network</span>' : `<small class="muted">lowest ${inr(min)}</small>`}</span></div>`;
-    }).join('')}</div>`;
+    ${labPricesSection(me)}`;
   return shell('lab', me, [[open.length, 'Pending'], [open.filter((b) => b.status === 'collected').length, 'Processing'], [done.length, 'Reports'], [inr(bookings.reduce((s, b) => s + b.price, 0)), 'Revenue']], body);
 }
 

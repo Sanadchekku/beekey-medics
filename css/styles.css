@@ -1209,3 +1209,52 @@ body.has-orderbar .wa-float { bottom: 96px; }
 @media (min-width: 2200px) { html { zoom: 1.25; } }   /* 2560 × 1440 → lays out like 2048 px */
 @media (min-width: 2900px) { html { zoom: 1.5; } }    /* 3440 ultrawide → like 2293 px */
 @media (min-width: 3600px) { html { zoom: 2; } }      /* 3840 × 2160 (4K) → like 1920 px */
+
+/* ═════════════ v0.4 — partner & catalogue management ═════════════ */
+/* photo upload field */
+.img-field { display: grid; grid-template-columns: 84px 1fr; gap: 14px; align-items: center; margin-bottom: 12px;
+  .img-prev { width: 84px; height: 84px; border-radius: 18px; overflow: hidden; display: grid; place-items: center; font-size: 1.8rem; background: var(--surface-2); border: 1px dashed var(--line); img { width: 100%; height: 100%; object-fit: cover; } }
+  p { margin: 2px 0 6px; } label.btn { cursor: pointer; } .check { margin-top: 6px; } }
+/* partner photos */
+.photo-av { border-radius: 50%; object-fit: cover; background: var(--surface-2); }
+.pp-photo { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.trip-ico .pp-photo { border-radius: 12px; }
+.dash-avatar .pp-photo { width: 84px; height: 84px; border-radius: 22px; }
+.admin-ic.photo { width: 44px; height: 44px; border-radius: 12px; overflow: hidden; img { width: 100%; height: 100%; object-fit: cover; } }
+/* medicines without a photo get their illustration */
+.med-art-ph { display: grid; place-items: center; background: var(--surface-2); overflow: hidden; svg { width: 78%; height: 78%; } }
+
+/* product lists (pharmacy & admin) */
+.prod-list { display: grid; gap: 8px; margin-bottom: 18px; }
+.prod-row { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px;
+  .med-photo.xs { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
+  .pr-main { min-width: 0; p { margin: 2px 0 0; } s { opacity: .7; } }
+  .pr-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+  &[hidden] { display: none; } }
+.stock-tog { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 800; font-size: .82rem; cursor: pointer; white-space: nowrap;
+  &.on { background: color-mix(in oklab, var(--ok) 14%, var(--surface)); color: var(--ok); }
+  &.off { background: color-mix(in oklab, var(--danger) 12%, var(--surface)); color: var(--danger); } }
+
+/* doctor availability */
+.avail-card { display: grid; gap: 10px; h4 { margin: 10px 0 4px; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; } form { display: grid; gap: 6px; } form .btn { justify-self: start; margin-top: 8px; } }
+.avail-top { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; p { margin: 2px 0 0; } }
+.preset-btns { font-size: .82rem; font-weight: 600; display: inline-flex; gap: 10px; }
+.chip-checks { display: flex; flex-wrap: wrap; gap: 8px;
+  .cc { position: relative; cursor: pointer; input { position: absolute; opacity: 0; pointer-events: none; }
+    span { display: inline-block; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: .85rem; transition: .2s; }
+    input:checked + span { background: var(--honey); border-color: var(--honey); color: var(--on-accent); }
+    input:focus-visible + span { outline: 3px solid color-mix(in oklab, var(--honey) 40%, transparent); } }
+  &.slots span { min-width: 64px; text-align: center; } }
+.leave-row { display: flex; gap: 8px; flex-wrap: wrap; input { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; } }
+
+/* lab price editor */
+.price-editor { display: grid; gap: 12px; overflow-x: auto;
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  th { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+  input[type=number] { width: 110px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; }
+  .btn { justify-self: start; } }
+
+@media (max-width: 760px) {
+  .prod-row { grid-template-columns: 46px 1fr; .pr-actions { grid-column: 1 / -1; justify-content: flex-start; } }
+  .price-editor input[type=number] { width: 80px; }
+}

@@ -45,7 +45,9 @@ export const MED_CATEGORIES = [
   { id: 'devices', name: 'Devices', icon: '🩹' },
 ];
 
-export const MEDICINES = [
+// Built-in catalogue (each has a photo in assets/photos/products/<id>.webp). Admins can edit these
+// and add more; pharmacies can submit new ones — see syncProducts() below.
+const MED_SEED = [
   { id: 'm1', form: 'tablet', tint: 'coral', name: 'Paracetamol 650mg', brand: 'Calpol-type generic', cat: 'fever', pack: 'Strip of 15 tablets', price: 32, mrp: 38, rx: false },
   { id: 'm2', form: 'tablet', tint: 'rose', name: 'Ibuprofen 400mg', brand: 'Generic', cat: 'fever', pack: 'Strip of 10 tablets', price: 24, mrp: 30, rx: false },
   { id: 'm3', form: 'tablet', tint: 'blue', name: 'Cetirizine 10mg', brand: 'Generic', cat: 'cold', pack: 'Strip of 10 tablets', price: 18, mrp: 22, rx: false },
@@ -155,9 +157,13 @@ export const DELIVERY = [];
 export const NETWORK_KINDS = { doctor: DOCTORS, lab: LABS, shop: SHOPS, delivery: DELIVERY };
 const REGISTRY = new Map(); // every partner ever known, for old orders that reference removed ones
 
+// Demo login numbers for the sample partners (riders already have one).
+const demoPhone = (prefix, id) => `${prefix}${String(parseInt(id.slice(1), 10)).padStart(3, '0')}`;
+const PHONE_PREFIX = { d: '9010000', l: '9020000', s: '9030000' };
+
 export function seedNetwork() {
   const joined = '2026-01-15';
-  const tag = (list) => list.map((x) => ({ ...x, status: 'verified', joined, verifiedOn: joined }));
+  const tag = (list) => list.map((x) => ({ ...x, phone: x.phone || demoPhone(PHONE_PREFIX[x.id[0]], x.id), status: 'verified', joined, verifiedOn: joined }));
   return { doctor: tag(DOCTOR_SEED), lab: tag(LAB_SEED), shop: tag(SHOP_SEED), delivery: tag(RIDER_SEED) };
 }
 
@@ -167,7 +173,11 @@ export function migrateNetwork(net) {
   let changed = false;
   for (const kind of Object.keys(seed)) {
     net[kind] ||= [];
-    for (const p of seed[kind]) if (!net[kind].some((x) => x.id === p.id)) { net[kind].push(p); changed = true; }
+    for (const p of seed[kind]) {
+      const have = net[kind].find((x) => x.id === p.id);
+      if (!have) { net[kind].push(p); changed = true; }
+      else if (!have.phone && p.phone) { have.phone = p.phone; changed = true; } // older data: add the demo login number
+    }
   }
   return changed;
 }
@@ -182,4 +192,32 @@ export function syncNetwork(net) {
   }
 }
 
-export const byId = (list, id) => list.find((x) => x.id === id) || REGISTRY.get(id);
+export const byId = (list, id) => list.find((x) => x.id === id) || REGISTRY.get(id) || PRODUCT_REG.get(id);
+
+/* ───────── Medicine catalogue (admin- and pharmacy-managed) ─────────
+   MEDICINES holds the live, customer-visible list: the built-in items (with any admin edits
+   applied) plus approved new products. Product records live in the store (`products`):
+   { id, name, brand, cat, form, pack, price, mrp, rx, image, status: active|pending|hidden|rejected,
+     shops?: [shopIds that stock it], addedBy }. Mutated in place, like the partner lists. */
+export const MEDICINES = [];
+const PRODUCT_REG = new Map();
+export const isBuiltInMed = (id) => MED_SEED.some((m) => m.id === id);
+export function syncProducts(list = []) {
+  const over = new Map(list.map((p) => [p.id, p]));
+  MEDICINES.length = 0;
+  for (const m of MED_SEED) {
+    const p = over.has(m.id) ? { ...m, ...over.get(m.id) } : m;
+    PRODUCT_REG.set(p.id, p);
+    if (!p.status || p.status === 'active') MEDICINES.push(p);
+  }
+  for (const p of list) {
+    if (isBuiltInMed(p.id)) continue;
+    PRODUCT_REG.set(p.id, p);
+    if (p.status === 'active') MEDICINES.push(p);
+  }
+}
+/** Every product record including pending / hidden ones (for admin and pharmacy screens). */
+export const allProducts = () => [...PRODUCT_REG.values()];
+/** Does this pharmacy stock this product? */
+export const stocks = (shop, m) => !!m && !(shop.out || []).includes(m.id) && (!m.shops || m.shops.includes(shop.id));
+syncProducts();

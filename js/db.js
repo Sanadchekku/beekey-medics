@@ -15,10 +15,10 @@ import { CONFIG } from './config.js';
 import { store, customers } from './store.js';
 
 // state key in the store → table name
-const SHARED = { orders: 'orders', appointments: 'appointments', labBookings: 'lab_bookings', applications: 'applications', reviews: 'reviews', rxUploads: 'rx_uploads', banners: 'banners', payouts: 'payouts' };
+const SHARED = { orders: 'orders', appointments: 'appointments', labBookings: 'lab_bookings', applications: 'applications', reviews: 'reviews', rxUploads: 'rx_uploads', banners: 'banners', payouts: 'payouts', products: 'products' };
 // Tables added by later migrations: if the SQL hasn't been run yet the app still connects and
 // keeps these on the device only (instead of failing the whole connection).
-const OPTIONAL = new Set(['banners', 'payouts']);
+const OPTIONAL = new Set(['banners', 'payouts', 'products']);
 const missing = new Set();
 const KEY_OF = Object.fromEntries(Object.entries(SHARED).map(([k, t]) => [t, k]));
 const CLIENT_JS = 'js/vendor/supabase-2.119.2.js';
