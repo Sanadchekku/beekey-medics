@@ -39,6 +39,14 @@
   <dialog id="modal" class="modal"></dialog>
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 
+  <!-- If the app fails to start (e.g. a stale cached file after an update), show a message instead of a blank page. -->
+  <script>
+    window.addEventListener('error', function (e) {
+      var main = document.getElementById('main');
+      if (!main || main.children.length) return;
+      main.innerHTML = '<section style="padding:48px 20px;text-align:center;font-family:system-ui,sans-serif"><h2>Beekey Medics is updating</h2><p>Please reload the page.</p><button onclick="location.reload()" style="padding:10px 18px;border-radius:999px;border:0;background:#1a73e8;color:#fff;font-weight:700">Reload</button><p style="color:#888;font-size:12px;margin-top:16px">' + String(e.message || '').replace(/</g, '&lt;') + '</p></section>';
+    }, true);
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

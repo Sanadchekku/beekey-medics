@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Beekey Medics web app — medicines, online doctor consults and lab tests from a local partner network.",
   "scripts": {
-    "start": "python3 -m http.server 5173",
+    "start": "python3 scripts/serve.py 5173",
     "check": "for f in js/*.js; do node --check $f || exit 1; done && echo 'JS OK'",
     "icons": "node scripts/export-icons.mjs",
     "build:www": "node scripts/build-www.mjs",
