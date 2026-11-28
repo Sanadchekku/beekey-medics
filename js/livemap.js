@@ -247,7 +247,14 @@ let ticking = false;
 
 /** Called after every page render: builds maps for [data-livemap] elements, tears down stale ones. */
 export function mountMaps(root = document) {
-  for (const [el, m] of mounted) if (!el.isConnected) { views.set(m.key, { center: m.map.getCenter(), zoom: m.map.getZoom() }); m.map.remove(); mounted.delete(el); }
+  for (const [el, m] of mounted) {
+    if (el.isConnected) continue;
+    views.set(m.key, { center: m.map.getCenter(), zoom: m.map.getZoom() });
+    mounted.delete(el);
+    // Removing a Leaflet map mid zoom/pan animation throws (_leaflet_pos); let it settle first.
+    m.map.stop(); m.map.off();
+    setTimeout(() => { try { m.map.remove(); } catch { /* already gone */ } }, 600);
+  }
   const els = [...root.querySelectorAll('[data-livemap]')].filter((el) => !mounted.has(el));
   tickText();
   if (!els.length) return;

@@ -1258,3 +1258,42 @@ body.has-orderbar .wa-float { bottom: 96px; }
   .prod-row { grid-template-columns: 46px 1fr; .pr-actions { grid-column: 1 / -1; justify-content: flex-start; } }
   .price-editor input[type=number] { width: 80px; }
 }
+
+/* ═════════════ 1mg-style Medicines & Lab tests pages ═════════════ */
+.quick-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 8px; }
+.qa-tile { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform .25s var(--spring), border-color .2s;
+  &:hover { transform: translateY(-2px); border-color: var(--honey); }
+  .qa-ic { flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.25rem; background: var(--honey-soft); }
+  span:last-child { display: grid; min-width: 0; } b { font-size: .9rem; } small { color: var(--muted); font-size: .76rem; } }
+/* round category tiles (Netmeds / 1mg "Popular categories") */
+.cat-round { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px 10px; margin-bottom: 6px;
+  button { display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; text-align: center; font-size: .8rem; font-weight: 700; line-height: 1.2; }
+  .ph { width: 76px; height: 76px; border-radius: 50%; overflow: hidden; box-shadow: var(--shadow-sm); outline: 3px solid transparent; outline-offset: 2px; transition: outline-color .2s, transform .3s var(--spring); img { width: 100%; height: 100%; object-fit: cover; } }
+  button:hover .ph { transform: scale(1.05); } button.on .ph { outline-color: var(--honey); } button.on span { color: var(--honey); } }
+.section-head .link.see-all { border: 0; background: none; font: inherit; cursor: pointer; }
+.eta-line { margin: 0; font-size: .74rem; font-weight: 700; color: var(--ok); }
+/* lab test cards */
+.hscroll.lab-row { grid-auto-columns: minmax(210px, 230px); }
+.lab-card { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px 12px; color: var(--ink);
+  .lc-img { display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; margin-bottom: 6px; img { width: 100%; height: 100%; object-fit: cover; } }
+  .lc-off { position: absolute; top: 16px; left: 16px; padding: 3px 8px; border-radius: 6px; background: var(--ok); color: #fff; font-size: .7rem; font-weight: 800; }
+  .lc-name { font-size: .95rem; line-height: 1.25; min-height: 2.5em; }
+  .lc-tat { color: var(--ink-2); font-weight: 600; }
+  .lc-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; > div { display: grid; } .price { font-size: 1.05rem; } } }
+.seg-toggle { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line);
+  button { border: 0; background: none; font: inherit; font-weight: 700; font-size: .85rem; padding: 6px 14px; border-radius: 999px; cursor: pointer; color: var(--muted); &.on { background: var(--honey); color: var(--on-accent); } } }
+.steps-row { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+  li { display: grid; gap: 4px; justify-items: start; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); small { color: var(--muted); } }
+  .st-ic { font-size: 1.6rem; } }
+.trust-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 28px; padding: 16px; border-radius: 18px; background: var(--honey-soft);
+  div { display: grid; justify-items: center; text-align: center; gap: 4px; } span { font-size: 1.5rem; } b { font-size: .82rem; color: var(--ink-2); } }
+
+@media (max-width: 760px) {
+  .quick-acts { grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+    .qa-tile { flex-direction: column; text-align: center; padding: 10px 6px; gap: 6px; small { display: none; } b { font-size: .74rem; line-height: 1.2; } } }
+  .cat-round { grid-template-columns: repeat(4, 1fr); .ph { width: 64px; height: 64px; } button { font-size: .7rem; } }
+  .grid-products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hscroll.lab-row { grid-auto-columns: 64%; }
+  .steps-row { grid-template-columns: 1fr 1fr; }
+  .trust-row { grid-template-columns: 1fr 1fr; gap: 14px; }
+}

@@ -211,6 +211,7 @@ function productCard(m) {
     ${m.rx ? '<span class="tag-rx" title="Prescription required">Rx</span>' : ''}
     <a href="#/medicine/${m.id}" class="product-name">${esc(m.name)}</a>
     <p class="muted small">${esc(m.pack)}</p>
+    <p class="eta-line">⚡ Delivery in 30–45 min</p>
     <div class="product-foot">
       <div><span class="price">${inr(m.price)}</span> <s class="mrp">${inr(m.mrp)}</s> <span class="off">${pct(m.price, m.mrp)}% off</span></div>
       ${inCart ? qtyStepper(m.id, inCart.qty) : `<button class="btn btn-sm btn-primary" data-act="add" data-id="${m.id}">Add</button>`}
@@ -297,18 +298,39 @@ function testCard(t) {
   </a>`;
 }
 
+/* shared pieces for the 1mg-style category pages */
+const quickActs = (list) => `<div class="quick-acts">${list.map(([ic, t, sub, href, act]) => `<${act ? `button type="button" data-act="${act}"` : `a href="${href}"${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}`} class="qa-tile"><span class="qa-ic">${ic}</span><span><b>${t}</b><small>${sub}</small></span></${act ? 'button' : 'a'}>`).join('')}</div>`;
+const trustRow = (list) => `<div class="trust-row">${list.map(([ic, t]) => `<div><span>${ic}</span><b>${t}</b></div>`).join('')}</div>`;
+const offOf = (m) => (m.mrp > m.price ? Math.round((1 - m.price / m.mrp) * 100) : 0);
+
 function viewMedicines({ cat }) {
   ui.medCat = cat || 'all';
-  return `
-  <section class="wrap section page-head main-page">
-    ${bannerSlider('medicines')}
+  const filtered = ui.medCat !== 'all' || ui.medForm;
+  const catTiles = `<div class="cat-round">${MED_CATEGORIES.map((c) => `<button class="${ui.medCat === c.id ? 'on' : ''}" data-act="med-cat" data-id="${c.id}" aria-pressed="${ui.medCat === c.id}">${photo('med-' + c.id, c.name)}<span>${c.name}</span></button>`).join('')}</div>`;
+  const types = `<div class="type-row" aria-label="Browse by type">${[...new Set(MEDICINES.map((m) => m.form))].map((f) => `<button class="type-tile ${ui.medForm === f ? 'on' : ''}" data-act="med-form" data-id="${f}" aria-pressed="${ui.medForm === f}">${medArt(MEDICINES.find((m) => m.form === f), 64)}<span>${FORM_LABELS[f]}</span></button>`).join('')}</div>`;
+  const rxNote = `<div class="rx-note">📄 <span>Items marked <span class="tag-rx inline">Rx</span> need a valid prescription — upload it at checkout or consult one of our doctors.</span></div>`;
+  const row = (title, list, catId) => list.length ? `<div class="section-head"><h2>${title}</h2>${catId ? `<button class="see-all link" data-act="med-cat" data-id="${catId}">See all →</button>` : ''}</div><div class="hscroll">${list.map(productCard).join('')}</div>` : '';
+  const top = `${bannerSlider('medicines')}
     ${smartSearch({ scope: 'medicines' })}
-    <h2 class="sub-head">Shop by category</h2>
-    <div class="concern-row cat-pick" role="tablist" aria-label="Health concern">${MED_CATEGORIES.map((c) => `<button role="tab" class="concern-tile ${ui.medCat === c.id ? 'on' : ''}" aria-selected="${ui.medCat === c.id}" data-act="med-cat" data-id="${c.id}">${photo('med-' + c.id, c.name)}<span>${catIcon(c.id, 16)} ${c.name}</span></button>`).join('')}</div>
-    <div class="type-row" aria-label="Browse by type">${[...new Set(MEDICINES.map((m) => m.form))].map((f) => `<button class="type-tile ${ui.medForm === f ? 'on' : ''}" data-act="med-form" data-id="${f}" aria-pressed="${ui.medForm === f}">${medArt(MEDICINES.find((m) => m.form === f), 64)}<span>${FORM_LABELS[f]}</span></button>`).join('')}</div>
-    ${ui.medCat !== 'all' ? (() => { const c = byId(MED_CATEGORIES, ui.medCat); return `<div class="cat-banner slim">${photo('med-' + c.id, c.name)}<div class="cb-text"><h2>${catIcon(c.id, 22)} ${c.name}</h2><p>${MEDICINES.filter((m) => m.cat === c.id).length} products from pharmacies near you</p></div></div>`; })() : ''}
-    <div class="rx-note">📄 <span>Items marked <span class="tag-rx inline">Rx</span> need a valid prescription — upload it at checkout or consult one of our doctors.</span></div>
+    ${quickActs([['📄', 'Order with prescription', 'Upload a photo — we do the rest', '', 'rx-upload-open'], ['💬', 'Order on WhatsApp', 'Send your list to our team', waLink('Hi Beekey Medics, I want to order medicines:')], ['🩺', 'Consult a doctor', 'Get a prescription online', '#/doctors']])}`;
+  if (filtered) {
+    const c = byId(MED_CATEGORIES, ui.medCat);
+    return `<section class="wrap section page-head main-page">${top}
+      <h2 class="sub-head">Popular categories</h2>${catTiles}${types}
+      ${ui.medCat !== 'all' ? `<div class="cat-banner slim">${photo('med-' + c.id, c.name)}<div class="cb-text"><h2>${catIcon(c.id, 22)} ${c.name}</h2><p>${MEDICINES.filter((m) => m.cat === c.id).length} products from pharmacies near you</p></div></div>` : ''}
+      ${rxNote}<div id="med-grid" class="grid grid-products">${medGrid()}</div></section>`;
+  }
+  const deals = [...MEDICINES].filter((m) => offOf(m) > 0).sort((a, b) => offOf(b) - offOf(a)).slice(0, 10);
+  return `
+  <section class="wrap section page-head main-page">${top}
+    <h2 class="sub-head">Popular categories</h2>${catTiles}
+    ${row('🔥 Deals of the day', deals)}
+    <h2 class="sub-head">Shop by type</h2>${types}
+    ${['fever', 'cold', 'vitamins', 'diabetes', 'skin'].map((id) => row(byId(MED_CATEGORIES, id).name, MEDICINES.filter((m) => m.cat === id).slice(0, 10), id)).join('')}
+    ${rxNote}
+    <h2 class="sub-head">All medicines</h2>
     <div id="med-grid" class="grid grid-products">${medGrid()}</div>
+    ${trustRow([['🏪', 'Licensed partner pharmacies'], ['✅', 'Genuine medicines'], ['🚚', 'Free delivery above ₹299'], ['💵', 'Pay on delivery']])}
   </section>`;
 }
 function medGrid() {
@@ -467,17 +489,39 @@ function viewDoctor({ id }) {
   </section>`;
 }
 
+/** 1mg-style lab test card: discount vs. the highest lab price, tests count, report time, BOOK. */
+function labCard(t) {
+  const prices = LABS.map((l) => l.prices[t.id]).filter(Boolean);
+  if (!prices.length) return '';
+  const lo = Math.min(...prices), hi = Math.max(...prices), off = hi > lo ? Math.round((1 - lo / hi) * 100) : 0;
+  const cat = byId(TEST_CATEGORIES, t.cat);
+  return `<a class="lab-card card" href="#/test/${t.id}">
+    ${photo('lab-' + cat.id, cat.name, '', 'ph lc-img')}${off ? `<span class="lc-off">Up to ${off}% off</span>` : ''}
+    <b class="lc-name">${esc(t.name)}</b>
+    <small class="muted">Contains ${t.params} test${t.params > 1 ? 's' : ''}</small>
+    <small class="lc-tat">⏱ Report in ${t.tat}</small>
+    <div class="lc-foot"><div><span class="price">${inr(lo)}</span>${off ? ` <s class="mrp">${inr(hi)}</s>` : ''}<small class="muted">${prices.length} labs</small></div><span class="btn btn-sm btn-primary">Book</span></div>
+  </a>`;
+}
+
 function viewLabs() {
+  const packages = TESTS.filter((t) => t.cat === 'fullbody' || t.params >= 20);
+  const singles = TESTS.filter((t) => !packages.includes(t));
+  const most = (ui.labTab === 'tests' ? singles : packages).slice(0, 10);
   return `
   <section class="wrap section page-head main-page">
     ${bannerSlider('labs')}
     ${smartSearch({ scope: 'labs' })}
-    <h2 class="sub-head">Popular health checkups</h2>
-    <div class="hscroll tests-row">${['t7', 't8', 't1', 't4', 't6'].map((id) => byId(TESTS, id)).filter(Boolean).map(testCard).join('')}</div>
+    ${quickActs([['🏠', 'Home sample collection', 'Free at your doorstep', '#/labs/fullbody'], ['💬', 'Book on WhatsApp', 'Our team books it for you', waLink('Hi Beekey Medics, I want to book a lab test:')], ['🩺', 'Not sure which test?', 'Ask a doctor online', '#/doctors/general']])}
+    <div class="section-head"><h2>Best deals on lab tests</h2></div>
+    <div class="hscroll lab-row">${[...TESTS].map((t) => { const ps = LABS.map((l) => l.prices[t.id]).filter(Boolean); return [t, ps.length ? 1 - Math.min(...ps) / Math.max(...ps) : 0]; }).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t]) => labCard(t)).join('')}</div>
+    <div class="section-head"><h2>Most booked</h2><div class="seg-toggle" role="tablist"><button role="tab" class="${ui.labTab !== 'tests' ? 'on' : ''}" data-act="lab-tab" data-id="packages">Packages</button><button role="tab" class="${ui.labTab === 'tests' ? 'on' : ''}" data-act="lab-tab" data-id="tests">Tests</button></div></div>
+    <div class="hscroll lab-row">${most.map(labCard).join('')}</div>
     <h2 class="sub-head">Find tests by health concern</h2>
     <div class="grid grid-specs">${TEST_CATEGORIES.map((c) => `<a class="spec-tile card" href="#/labs/${c.id}">${photo('lab-' + c.id, c.name, labArt(c.id, 40))}<b>${c.name}</b><span class="muted small">${TESTS.filter((t) => t.cat === c.id).length} tests</span></a>`).join('')}</div>
-    <h2 class="sub-head">Most booked</h2>
-    <div class="grid grid-tests">${TESTS.slice(0, 9).map(testCard).join('')}</div>
+    <h2 class="sub-head">How home sample collection works</h2>
+    <ol class="steps-row">${[['🗓️', 'Book a test', 'Pick a test, a lab and a time slot'], ['🏠', 'Sample at home', 'A trained collector visits you — track them live'], ['🧪', 'Tested at the lab', 'Processed at a partner lab'], ['📄', 'Report online', 'Download your report in My orders']].map(([ic, t, d], i) => `<li><span class="st-ic">${ic}</span><b>${i + 1}. ${t}</b><small>${d}</small></li>`).join('')}</ol>
+    ${trustRow([['🏅', 'Accredited partner labs'], ['🏠', 'Free home collection'], ['⏱', 'Reports in 6–36 hrs'], ['💰', 'Compare prices across labs']])}
   </section>`;
 }
 
@@ -891,6 +935,7 @@ const actions = {
   add: ({ id }) => { setCart(id, 1); toast(`${byId(MEDICINES, id).name} added to cart`); render(); },
   inc: ({ id }) => { setCart(id, 1); render(); },
   dec: ({ id }) => { setCart(id, -1); render(); },
+  'lab-tab': ({ id }) => { ui.labTab = id; render(); },
   'med-form': ({ id }) => { ui.medForm = ui.medForm === id ? '' : id; render(); },
   'med-cat': ({ id }) => { ui.medCat = id; history.replaceState(null, '', `#/medicines/${id}`); lastPath = currentPath(); render(); },
 
