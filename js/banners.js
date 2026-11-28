@@ -4,27 +4,39 @@
 
 import { store, uid, now } from './store.js';
 import { esc, S, openModal, closeModal, toast, render } from './app.js';
+import { composition, ART_KEYS } from './art.js';
 
 export const BANNER_PAGES = [['home', 'Home'], ['medicines', 'Medicines'], ['doctors', 'Doctors'], ['labs', 'Lab tests']];
 const TONES = [['blue', 'Blue'], ['green', 'Green'], ['orange', 'Orange'], ['plum', 'Plum']];
 
-/** Built-in starter banners (photos from assets/photos). Admins can edit or delete them. */
+/** Built-in starter banners: bright gradient + illustration (admins can edit, replace or delete them). */
 const DEFAULTS = [
-  ['home', 'Medicines at your door', 'From the nearest partner pharmacy · free delivery above ₹299', 'Order now', '#/medicines', 'assets/photos/home-medicines.webp', 'blue'],
-  ['home', 'Consult a doctor online', 'Video consultation on Google Meet · prescription in minutes', 'Find a doctor', '#/doctors', 'assets/photos/home-doctor.webp', 'green'],
-  ['home', 'Lab tests at home', 'Compare lab prices · free home sample collection', 'Book a test', '#/labs', 'assets/photos/home-lab.webp', 'plum'],
-  ['medicines', 'Flat 15% off on vitamins', 'Daily immunity & energy essentials', 'Shop vitamins', '#/medicines/vitamins', 'assets/photos/med-vitamins.webp', 'orange'],
-  ['medicines', 'Cold & cough relief', 'Delivered fast from a pharmacy near you', 'Shop now', '#/medicines/cold', 'assets/photos/med-cold.webp', 'blue'],
-  ['medicines', 'Upload your prescription', 'We send it to the nearest pharmacy for you', 'Upload', '#/', 'assets/photos/med-all.webp', 'green'],
-  ['doctors', 'Top specialists, online', '13 verified doctors · consult from home', 'Book now', '#/doctors/general', 'assets/photos/spec-general.webp', 'green'],
-  ['doctors', 'Child health experts', 'Paediatric consultations by video', 'Consult', '#/doctors/pediatrics', 'assets/photos/spec-pediatrics.webp', 'blue'],
-  ['labs', 'Full body checkup', '60+ parameters · home sample collection', 'Book now', '#/labs/fullbody', 'assets/photos/lab-fullbody.webp', 'plum'],
-  ['labs', 'Diabetes care tests', 'HbA1c, fasting sugar & more at the best price', 'View tests', '#/labs/diabetes', 'assets/photos/lab-diabetes.webp', 'orange'],
-].map(([page, title, text, cta, link, image, tone], i) => ({ id: `bn-${page}-${i + 1}`, page, title, text, cta, link, image, tone, status: 'active', order: i, createdAt: '2026-11-27T00:00:00.000Z' }));
+  ['home', 'Medicines at your door', 'From the nearest partner pharmacy · free delivery above ₹299', 'Order now', '#/medicines', 'meds', 'blue'],
+  ['home', 'Consult a doctor online', 'Video consultation on Google Meet · prescription in minutes', 'Find a doctor', '#/doctors', 'doctor', 'green'],
+  ['home', 'Lab tests at home', 'Compare lab prices · free home sample collection', 'Book a test', '#/labs', 'lab', 'plum'],
+  ['medicines', 'Flat 15% off on vitamins', 'Daily immunity & energy essentials', 'Shop vitamins', '#/medicines/vitamins', 'vitamins', 'orange'],
+  ['medicines', 'Cold & cough relief', 'Delivered fast from a pharmacy near you', 'Shop now', '#/medicines/cold', 'cold', 'blue'],
+  ['medicines', 'Upload your prescription', 'We send it to the nearest pharmacy for you', 'Upload', '#/', 'rx', 'green'],
+  ['doctors', 'Top specialists, online', 'Verified doctors · consult from home', 'Book now', '#/doctors/general', 'doctor', 'green'],
+  ['doctors', 'Child health experts', 'Paediatric consultations by video', 'Consult', '#/doctors/pediatrics', 'kids', 'blue'],
+  ['labs', 'Full body checkup', '60+ parameters · home sample collection', 'Book now', '#/labs/fullbody', 'fullbody', 'plum'],
+  ['labs', 'Diabetes care tests', 'HbA1c, fasting sugar & more at the best price', 'View tests', '#/labs/diabetes', 'diabetes', 'orange'],
+].map(([page, title, text, cta, link, art, tone], i) => ({ id: `bn-${page}-${i + 1}`, page, title, text, cta, link, image: '', art, tone, status: 'active', order: i, createdAt: '2026-11-27T00:00:00.000Z' }));
+// Photos the first starter banners used — replaced by the illustrated design unless an admin changed them.
+const OLD_PHOTOS = new Set(['home-medicines', 'home-doctor', 'home-lab', 'med-vitamins', 'med-cold', 'med-all', 'spec-general', 'spec-pediatrics', 'lab-fullbody', 'lab-diabetes'].map((k) => `assets/photos/${k}.webp`));
 
-/** Adds the starter banners the first time (empty list). Deleted banners stay deleted. */
+/** Adds the starter banners the first time (empty list) and upgrades untouched old starter banners. */
 export function ensureBanners() {
-  if (!(store.get().banners || []).length) store.set({ banners: DEFAULTS }); // runs at start-up, before app.js helpers exist
+  const list = store.get().banners || []; // runs at start-up, before app.js helpers exist
+  if (!list.length) return store.set({ banners: DEFAULTS });
+  const defaults = new Map(DEFAULTS.map((d) => [d.id, d]));
+  let changed = false;
+  const next = list.map((b) => {
+    const d = defaults.get(b.id);
+    if (d && OLD_PHOTOS.has(b.image)) { changed = true; return { ...b, image: '', art: d.art }; }
+    return b;
+  });
+  if (changed) store.set({ banners: next });
 }
 
 const live = (page) => (S().banners || []).filter((b) => b.page === page && b.status === 'active').sort((a, b) => a.order - b.order);
@@ -35,8 +47,8 @@ export function bannerSlider(page, cls = '') {
   if (!list.length) return '';
   return `<div class="bslider ${cls}" data-slider aria-roledescription="carousel" aria-label="Offers and updates">
     <div class="bs-track">${list.map((b, i) => `
-      <a class="bs-slide tone-${esc(b.tone || 'blue')} ${b.title ? '' : 'image-only'}" href="${esc(b.link || '#/')}" aria-label="${esc(b.title || 'Banner')} (${i + 1} of ${list.length})">
-        ${b.image ? `<img src="${esc(b.image)}" alt="" ${i ? 'loading="lazy"' : ''} decoding="async" />` : ''}
+      <a class="bs-slide tone-${esc(b.tone || 'blue')} ${b.title ? '' : 'image-only'} ${!b.image && b.art ? 'has-art' : ''}" href="${esc(b.link || '#/')}" aria-label="${esc(b.title || 'Banner')} (${i + 1} of ${list.length})">
+        ${b.image ? `<img src="${esc(b.image)}" alt="" ${i ? 'loading="lazy"' : ''} decoding="async" />` : b.art ? `<span class="bs-art" aria-hidden="true">${composition(b.art)}</span>` : ''}
         ${b.title ? `<span class="bs-text"><b>${esc(b.title)}</b>${b.text ? `<span>${esc(b.text)}</span>` : ''}${b.cta ? `<em>${esc(b.cta)} →</em>` : ''}</span>` : ''}
       </a>`).join('')}</div>
     ${list.length > 1 ? `<div class="bs-dots">${list.map((_, i) => `<button type="button" class="${i ? '' : 'on'}" data-bs-go="${i}" aria-label="Show banner ${i + 1}"></button>`).join('')}</div>` : ''}
@@ -91,7 +103,7 @@ export function bannerAdmin() {
     <p class="muted small">Banners show as a swipeable slider at the top of the ${esc(BANNER_PAGES.find(([id]) => id === astate.page)[1])} page. Best image size: 1200 × 500 px (JPG/PNG/WebP). Changes go live on every phone instantly.</p>
     <div class="banner-admin">${list.length ? list.map((b, i) => `
       <div class="ba-row card ${b.status !== 'active' ? 'off' : ''}">
-        <div class="ba-thumb tone-${esc(b.tone || 'blue')}">${b.image ? `<img src="${esc(b.image)}" alt="" loading="lazy" />` : ''}</div>
+        <div class="ba-thumb tone-${esc(b.tone || 'blue')}">${b.image ? `<img src="${esc(b.image)}" alt="" loading="lazy" />` : b.art ? `<span class="bs-art">${composition(b.art)}</span>` : ''}</div>
         <div class="ba-info"><b>${esc(b.title || '(image only)')}</b><p class="muted small">${esc(b.text || '')}</p><p class="small">🔗 ${esc(b.link || '—')} · ${b.status === 'active' ? '<span class="status s-completed">Live</span>' : '<span class="status s-placed">Hidden</span>'}</p></div>
         <div class="ba-actions">
           <button class="btn btn-sm btn-ghost" data-act="bn-move" data-id="${b.id}:-1" ${i ? '' : 'disabled'} aria-label="Move up">↑</button>
@@ -115,6 +127,7 @@ function editModal(b) {
       <label class="field"><span>Subtitle</span><input name="text" maxlength="90" value="${esc(b?.text || '')}" placeholder="e.g. On all orders above ₹499 this week" /></label>
       <div class="loc-fields">
         <label class="field"><span>Button text</span><input name="cta" maxlength="20" value="${esc(b?.cta || '')}" placeholder="Shop now" /></label>
+        <label class="field"><span>Illustration <small class="muted">(if no image)</small></span><select name="art"><option value="">None</option>${ART_KEYS.map((k) => `<option value="${k}" ${(b?.art || '') === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
         <label class="field"><span>Colour</span><select name="tone">${TONES.map(([id, l]) => `<option value="${id}" ${(b?.tone || 'blue') === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </div>
       <label class="field"><span>Opens</span><select name="link">${LINKS.map(([v, l]) => `<option value="${v}" ${(b?.link || '#/medicines') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -178,8 +191,8 @@ export function handleBannerSubmit(form) {
   const id = form.dataset.id;
   const old = id ? S().banners.find((b) => b.id === id) : null;
   const image = draftImage || (d.noimg ? '' : old?.image || '');
-  if (!image && !d.title.trim()) { toast('Add an image or a title', 'warn'); return true; }
-  const fields = { page: d.page, title: d.title.trim(), text: d.text.trim(), cta: d.cta.trim(), tone: d.tone, link: d.link, image };
+  if (!image && !d.title.trim() && !d.art) { toast('Add an image, an illustration or a title', 'warn'); return true; }
+  const fields = { page: d.page, title: d.title.trim(), text: d.text.trim(), cta: d.cta.trim(), tone: d.tone, link: d.link, image, art: d.art || '' };
   if (old) setBanners((l) => l.map((b) => (b.id === id ? { ...b, ...fields } : b)));
   else {
     const order = Math.max(-1, ...S().banners.filter((b) => b.page === d.page).map((b) => b.order)) + 1;
