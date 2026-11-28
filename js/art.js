@@ -34,3 +34,11 @@ const COMPOSE = {
 };
 export const ART_KEYS = Object.keys(COMPOSE);
 export const composition = (key) => `<span class="art-stack">${(COMPOSE[key] || COMPOSE.meds)().map((s, i) => `<span class="as-${i}">${s}</span>`).join('')}</span>`;
+
+/* ───────── bright real photos (assets/photos/v2, Unsplash License — see v2/credits.json) ───────── */
+const V2 = 'assets/photos/v2/';
+const LAB_V2 = new Set(['blood', 'diabetes', 'heart', 'fullbody']);
+const img = (src, alt, eager = false) => `<img src="${src}" alt="${String(alt).replace(/"/g, '&quot;')}" ${eager ? '' : 'loading="lazy"'} decoding="async" />`;
+export const catPhoto = (id, alt) => img(`${V2}cat-${id}.webp`, alt);
+export const svcPhoto = (key, alt) => img(`${V2}svc-${key}.webp`, alt, true);
+export const labPhoto = (id, alt) => img(LAB_V2.has(id) ? `${V2}lab-${id}.webp` : `assets/photos/lab-${id}.webp`, alt);

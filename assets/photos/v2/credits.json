@@ -1,0 +1,32 @@
+{
+ "license": "Unsplash License (free to use, no attribution required)",
+ "photos": {
+  "banner-meds": "https://unsplash.com/photos/pills-and-medical-mask-on-yellow-e8YFkjN2CzY",
+  "banner-doctor": "https://unsplash.com/photos/smiling-doctor-wearing-glasses-and-stethoscope-in-office-HGiYag5IjXw",
+  "banner-lab": "https://unsplash.com/photos/blood-collection-tubes-in-laboratory-rack-0jE8ynV4mis",
+  "banner-family": "https://unsplash.com/photos/a-family-of-five-posing-together-against-a-red-wall-A_6yU1Ju90g",
+  "banner-vitamins": "https://unsplash.com/photos/citrus-slices-with-supplement-beads-6IfOjsRKtCg",
+  "banner-cold": "https://unsplash.com/photos/a-glass-of-tea-with-lemon-and-mint-nbEojRupukQ",
+  "banner-rx": "https://unsplash.com/photos/a-group-of-pills-tNjUkPNL-00",
+  "banner-videocall": "https://unsplash.com/photos/doctor-consulting-patient-via-video-call-on-laptop-c1ZGaJTOnJs",
+  "banner-kids": "https://unsplash.com/photos/doctor-examines-a-young-boy-with-his-mother-present-EiL21cqvo58",
+  "banner-fullbody": "https://unsplash.com/photos/a-group-of-different-colored-tubes-P6ayjlwUe7c",
+  "banner-diabetes": "https://unsplash.com/photos/blood-glucose-meter-with-test-strips-BlgBBf_b_94",
+  "cat-all": "https://unsplash.com/photos/a-pile-of-multicolored-pills-p2mzbAfUC3E",
+  "cat-fever": "https://unsplash.com/photos/white-digital-thermometer-on-yellow-textile-oW1rOevLilI",
+  "cat-cold": "https://unsplash.com/photos/a-glass-of-tea-with-lemon-and-mint-nbEojRupukQ",
+  "cat-diabetes": "https://unsplash.com/photos/blood-glucose-meter-with-test-strips-BlgBBf_b_94",
+  "cat-heart": "https://unsplash.com/photos/a-red-heart-sitting-on-top-of-a-stethoscope-MLvhhSdbqKk",
+  "cat-stomach": "https://unsplash.com/photos/three-bottles-of-vitamins-on-a-pink-surface-v18hU3iF8Nk",
+  "cat-vitamins": "https://unsplash.com/photos/citrus-slices-with-supplement-beads-6IfOjsRKtCg",
+  "cat-skin": "https://unsplash.com/photos/a-tube-of-cream-sitting-on-top-of-a-pink-surface-NE3NScogRo4",
+  "cat-devices": "https://unsplash.com/photos/medical-stethoscope-on-blue-background-JkWMM8x1sLo",
+  "svc-meds": "https://unsplash.com/photos/a-pile-of-multicolored-pills-p2mzbAfUC3E",
+  "svc-doctor": "https://unsplash.com/photos/smiling-doctor-wearing-glasses-and-stethoscope-in-office-HGiYag5IjXw",
+  "svc-lab": "https://unsplash.com/photos/blood-collection-tubes-in-laboratory-rack-0jE8ynV4mis",
+  "lab-blood": "https://unsplash.com/photos/blood-collection-tubes-in-laboratory-rack-0jE8ynV4mis",
+  "lab-diabetes": "https://unsplash.com/photos/blood-glucose-meter-with-test-strips-BlgBBf_b_94",
+  "lab-heart": "https://unsplash.com/photos/a-red-heart-sitting-on-top-of-a-stethoscope-MLvhhSdbqKk",
+  "lab-fullbody": "https://unsplash.com/photos/a-group-of-different-colored-tubes-P6ayjlwUe7c"
+ }
+}

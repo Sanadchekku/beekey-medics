@@ -3,7 +3,7 @@ import {
   TIME_SLOTS, LAB_SLOTS, byId, seedNetwork, syncNetwork, migrateNetwork, syncProducts, isBuiltInMed, stocks,
 } from './data.js';
 import { catalogActions, handleCatalogSubmit } from './catalog.js';
-import { catArt, catTint, pastel, labTint, composition } from './art.js';
+import { catTint, labTint, catPhoto, svcPhoto, labPhoto } from './art.js';
 import { manageActions, handleManageSubmit, partnerLoginModal, availableAt, partnerPic } from './manage.js';
 import { store, uid, now, customers } from './store.js';
 import { hexSearch, hexMapSVG, etaMinutes, km } from './hex.js';
@@ -259,9 +259,9 @@ function viewHome() {
 
   <section class="wrap section tight">
     <div class="service-grid">
-      <a href="#/medicines" class="svc-card sc-med"><span class="sc-art">${composition('meds')}</span><span class="sc-text"><h3>Order Medicines</h3><p>From the nearest pharmacy · up to 25% off</p><span class="svc-go">Order now →</span></span></a>
-      <a href="#/doctors" class="svc-card sc-doc"><span class="sc-art">${composition('doctor')}</span><span class="sc-text"><h3>Consult a Doctor</h3><p>Online on Google Meet · from ₹249</p><span class="svc-go">Consult now →</span></span></a>
-      <a href="#/labs" class="svc-card sc-lab"><span class="sc-art">${composition('lab')}</span><span class="sc-text"><h3>Book Lab Tests</h3><p>Free home sample collection</p><span class="svc-go">Book now →</span></span></a>
+      <a href="#/medicines" class="svc-card sc-med"><span class="sc-photo">${svcPhoto('meds', 'Colourful medicines')}<em class="sc-tag">Up to 25% off</em></span><span class="sc-text"><h3>Order Medicines</h3><p>From the nearest pharmacy</p><span class="svc-go">Order now →</span></span></a>
+      <a href="#/doctors" class="svc-card sc-doc"><span class="sc-photo">${svcPhoto('doctor', 'Smiling doctor')}<em class="sc-tag">From ₹249</em></span><span class="sc-text"><h3>Consult a Doctor</h3><p>Video call on Google Meet</p><span class="svc-go">Consult now →</span></span></a>
+      <a href="#/labs" class="svc-card sc-lab"><span class="sc-photo">${svcPhoto('lab', 'Lab test tubes')}<em class="sc-tag">Free home collection</em></span><span class="sc-text"><h3>Book Lab Tests</h3><p>Compare lab prices</p><span class="svc-go">Book now →</span></span></a>
     </div>
   </section>
 
@@ -270,7 +270,7 @@ function viewHome() {
 
   <section class="wrap section">
     ${sectionHead('Shop by category', '', ['#/medicines', 'See all'])}
-    <div class="cat-grid">${MED_CATEGORIES.filter((c) => c.id !== 'all').map((c) => `<a class="cat-tile" href="#/medicines/${c.id}"><span class="ct-art" style="--bg:${catTint(c.id)}">${catArt(c.id, 72)}</span><span>${c.name}</span></a>`).join('')}</div>
+    <div class="cat-grid">${MED_CATEGORIES.filter((c) => c.id !== 'all').map((c) => `<a class="cat-tile" href="#/medicines/${c.id}"><span class="ct-photo" style="--bg:${catTint(c.id)}">${catPhoto(c.id, c.name)}</span><span>${c.name}</span></a>`).join('')}</div>
   </section>
 
   <section class="wrap section">
@@ -280,7 +280,7 @@ function viewHome() {
 
   <section class="wrap section">
     ${sectionHead('Consult top specialists', '', ['#/doctors', 'See all'])}
-    <div class="hscroll spec-row">${SPECIALTIES.filter((s) => DOCTORS.some((d) => d.spec === s.id)).map((s, i) => `<a class="spec-chip card" href="#/doctors/${s.id}"><span class="ct-art" style="--bg:${pastel(i)}">${specArt(s.id, 64)}</span><b>${s.name}</b><small>from ${inr(Math.min(...DOCTORS.filter((d) => d.spec === s.id).map((d) => d.fee)))}</small></a>`).join('')}</div>
+    <div class="hscroll spec-row">${SPECIALTIES.filter((s) => DOCTORS.some((d) => d.spec === s.id)).map((s, i) => `<a class="spec-chip card" href="#/doctors/${s.id}"><span class="ct-photo round">${photo('spec-' + s.id, s.name + ' doctor')}</span><b>${s.name}</b><small>from ${inr(Math.min(...DOCTORS.filter((d) => d.spec === s.id).map((d) => d.fee)))}</small></a>`).join('')}</div>
   </section>
 
   <section class="wrap section">
@@ -307,7 +307,7 @@ const offOf = (m) => (m.mrp > m.price ? Math.round((1 - m.price / m.mrp) * 100) 
 function viewMedicines({ cat }) {
   ui.medCat = cat || 'all';
   const filtered = ui.medCat !== 'all' || ui.medForm;
-  const catTiles = `<div class="cat-round">${MED_CATEGORIES.map((c) => `<button class="${ui.medCat === c.id ? 'on' : ''}" data-act="med-cat" data-id="${c.id}" aria-pressed="${ui.medCat === c.id}"><span class="ct-art" style="--bg:${catTint(c.id)}">${catArt(c.id, 56)}</span><span>${c.name}</span></button>`).join('')}</div>`;
+  const catTiles = `<div class="cat-round">${MED_CATEGORIES.map((c) => `<button class="${ui.medCat === c.id ? 'on' : ''}" data-act="med-cat" data-id="${c.id}" aria-pressed="${ui.medCat === c.id}"><span class="ct-photo" style="--bg:${catTint(c.id)}">${catPhoto(c.id, c.name)}</span><span>${c.name}</span></button>`).join('')}</div>`;
   const types = `<div class="type-row" aria-label="Browse by type">${[...new Set(MEDICINES.map((m) => m.form))].map((f) => `<button class="type-tile ${ui.medForm === f ? 'on' : ''}" data-act="med-form" data-id="${f}" aria-pressed="${ui.medForm === f}">${medArt(MEDICINES.find((m) => m.form === f), 64)}<span>${FORM_LABELS[f]}</span></button>`).join('')}</div>`;
   const rxNote = `<div class="rx-note">📄 <span>Items marked <span class="tag-rx inline">Rx</span> need a valid prescription — upload it at checkout or consult one of our doctors.</span></div>`;
   const row = (title, list, catId) => list.length ? `<div class="section-head"><h2>${title}</h2>${catId ? `<button class="see-all link" data-act="med-cat" data-id="${catId}">See all →</button>` : ''}</div><div class="hscroll">${list.map(productCard).join('')}</div>` : '';
@@ -497,7 +497,7 @@ function labCard(t) {
   const lo = Math.min(...prices), hi = Math.max(...prices), off = hi > lo ? Math.round((1 - lo / hi) * 100) : 0;
   const cat = byId(TEST_CATEGORIES, t.cat);
   return `<a class="lab-card card" href="#/test/${t.id}">
-    <span class="lc-img" style="--bg:${labTint(cat.id)}">${labArt(cat.id, 84)}</span>${off ? `<span class="lc-off">Up to ${off}% off</span>` : ''}
+    <span class="lc-img">${labPhoto(cat.id, cat.name)}</span>${off ? `<span class="lc-off">Up to ${off}% off</span>` : ''}
     <b class="lc-name">${esc(t.name)}</b>
     <small class="muted">Contains ${t.params} test${t.params > 1 ? 's' : ''}</small>
     <small class="lc-tat">⏱ Report in ${t.tat}</small>

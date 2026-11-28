@@ -9,23 +9,25 @@ import { composition, ART_KEYS } from './art.js';
 export const BANNER_PAGES = [['home', 'Home'], ['medicines', 'Medicines'], ['doctors', 'Doctors'], ['labs', 'Lab tests']];
 const TONES = [['blue', 'Blue'], ['green', 'Green'], ['orange', 'Orange'], ['plum', 'Plum']];
 
-/** Built-in starter banners: bright gradient + illustration (admins can edit, replace or delete them). */
+/** Built-in starter banners: bright real photos (assets/photos/v2). Admins can edit, replace or delete them. */
+const P = (k) => `assets/photos/v2/banner-${k}.webp`;
 const DEFAULTS = [
-  ['home', 'Medicines at your door', 'From the nearest partner pharmacy · free delivery above ₹299', 'Order now', '#/medicines', 'meds', 'blue'],
+  ['home', 'Medicines at your door', 'From the nearest partner pharmacy · free delivery above ₹299', 'Order now', '#/medicines', 'meds', 'orange'],
   ['home', 'Consult a doctor online', 'Video consultation on Google Meet · prescription in minutes', 'Find a doctor', '#/doctors', 'doctor', 'green'],
   ['home', 'Lab tests at home', 'Compare lab prices · free home sample collection', 'Book a test', '#/labs', 'lab', 'plum'],
   ['medicines', 'Flat 15% off on vitamins', 'Daily immunity & energy essentials', 'Shop vitamins', '#/medicines/vitamins', 'vitamins', 'orange'],
   ['medicines', 'Cold & cough relief', 'Delivered fast from a pharmacy near you', 'Shop now', '#/medicines/cold', 'cold', 'blue'],
   ['medicines', 'Upload your prescription', 'We send it to the nearest pharmacy for you', 'Upload', '#/', 'rx', 'green'],
-  ['doctors', 'Top specialists, online', 'Verified doctors · consult from home', 'Book now', '#/doctors/general', 'doctor', 'green'],
+  ['doctors', 'Top specialists, online', 'Verified doctors · consult from home', 'Book now', '#/doctors/general', 'videocall', 'green'],
   ['doctors', 'Child health experts', 'Paediatric consultations by video', 'Consult', '#/doctors/pediatrics', 'kids', 'blue'],
   ['labs', 'Full body checkup', '60+ parameters · home sample collection', 'Book now', '#/labs/fullbody', 'fullbody', 'plum'],
   ['labs', 'Diabetes care tests', 'HbA1c, fasting sugar & more at the best price', 'View tests', '#/labs/diabetes', 'diabetes', 'orange'],
-].map(([page, title, text, cta, link, art, tone], i) => ({ id: `bn-${page}-${i + 1}`, page, title, text, cta, link, image: '', art, tone, status: 'active', order: i, createdAt: '2026-11-27T00:00:00.000Z' }));
-// Photos the first starter banners used — replaced by the illustrated design unless an admin changed them.
+  ['home', 'Care for the whole family', 'Book doctors & lab tests for parents and kids from one account', 'Add family', '#/profile', 'family', 'orange'],
+].map(([page, title, text, cta, link, pic, tone], i) => ({ id: `bn-${page}-${i + 1}`, page, title, text, cta, link, image: P(pic), art: '', tone, status: 'active', order: i, createdAt: '2026-11-27T00:00:00.000Z' }));
+// Images the earlier starter banners used — upgraded to the new photos unless an admin changed them.
 const OLD_PHOTOS = new Set(['home-medicines', 'home-doctor', 'home-lab', 'med-vitamins', 'med-cold', 'med-all', 'spec-general', 'spec-pediatrics', 'lab-fullbody', 'lab-diabetes'].map((k) => `assets/photos/${k}.webp`));
 
-/** Adds the starter banners the first time (empty list) and upgrades untouched old starter banners. */
+/** Adds the starter banners (first run or newly added ones) and upgrades untouched old starter banners. */
 export function ensureBanners() {
   const list = store.get().banners || []; // runs at start-up, before app.js helpers exist
   if (!list.length) return store.set({ banners: DEFAULTS });
@@ -33,9 +35,10 @@ export function ensureBanners() {
   let changed = false;
   const next = list.map((b) => {
     const d = defaults.get(b.id);
-    if (d && OLD_PHOTOS.has(b.image)) { changed = true; return { ...b, image: '', art: d.art }; }
+    if (d && (OLD_PHOTOS.has(b.image) || (!b.image && b.art))) { changed = true; return { ...b, image: d.image, art: '', tone: d.tone }; }
     return b;
   });
+  for (const d of DEFAULTS) if (!list.some((b) => b.id === d.id)) { next.push(d); changed = true; } // e.g. the family banner
   if (changed) store.set({ banners: next });
 }
 
