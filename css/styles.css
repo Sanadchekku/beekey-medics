@@ -1437,3 +1437,26 @@ body.has-orderbar .wa-float { bottom: 96px; }
 .ct-photo > .ph { display: block; width: 100%; height: 100%; }
 .spec-chip .ct-photo.round { width: 100%; border-radius: 14px; }
 .spec-chip { padding: 8px 8px 12px; }
+
+/* ═════════════ simpler home page ═════════════
+   Banner → search → three service tiles → one-line prescription strip → three content rows. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.home-top { background: none; padding-block: clamp(12px, 2vw, 24px) 0; }
+.home-search .smart-search { margin: 0; }
+/* service tiles: compact on laptops — small square photo beside the title */
+@media (min-width: 761px) {
+  .svc-card { flex-direction: row !important; align-items: center; gap: 16px; padding: 12px !important; border-radius: 20px;
+    .sc-photo { flex: 0 0 96px; width: 96px; aspect-ratio: 1; border-radius: 14px; }
+    .sc-tag { display: none; }
+    .sc-text { padding: 0 !important; gap: 2px; h3 { font-size: 1.08rem; } p { font-size: .86rem; } .svc-go { margin-top: 2px; font-size: .86rem; } } }
+}
+/* prescription: one slim line instead of a big box */
+.rx-strip { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, box-shadow .2s;
+  &:hover { border-color: var(--honey); box-shadow: var(--shadow-sm); }
+  .rx-strip-ic { flex: 0 0 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--honey-soft); font-size: 1.2rem; }
+  > span:nth-child(2) { display: grid; flex: 1; min-width: 0; b { font-size: .95rem; } small { color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  em { font-style: normal; font-weight: 800; color: var(--honey-2); white-space: nowrap; font-size: .88rem; } }
+@media (max-width: 760px) {
+  .home-top-in { gap: 10px; }
+  .rx-strip { padding: 10px 12px; gap: 10px; .rx-strip-ic { flex-basis: 34px; height: 34px; } b { font-size: .86rem; } small { font-size: .72rem; } em { font-size: .8rem; } }
+}

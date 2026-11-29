@@ -243,16 +243,13 @@ function empty(icon, title, text, cta) {
 const ui = { medCat: 'all', medForm: '', medQ: '', docFor: null, docDate: null, docSlot: null, symptoms: '', labId: null, labDate: null, labSlot: null, homeCollect: true, ordersTab: 'medicines', search: '' };
 
 function viewHome() {
-  const { user } = S();
   return `
   <section class="home-top">
     <div class="wrap home-top-in">
       <div class="home-banner">${bannerSlider('home', 'hero-slider')}</div>
       <div class="home-search">
-        <p class="hello">${user ? `Hi ${esc(user.name.split(' ')[0])} 👋` : 'Hello 👋'}</p>
-        <h1>Medicines, doctors & lab tests</h1>
+        <h1 class="sr-only">Beekey Medics — medicines, doctors & lab tests</h1>
         ${smartSearch({ scope: 'all' })}
-        <div class="quick-chips">${[['🤒 Fever', '#/medicines/fever'], ['🤧 Cold & cough', '#/medicines/cold'], ['🧬 Full body checkup', '#/labs/fullbody'], ['🩺 General physician', '#/doctors/general']].map(([l, h]) => `<a class="chip" href="${h}">${l}</a>`).join('')}</div>
       </div>
     </div>
   </section>
@@ -265,13 +262,10 @@ function viewHome() {
     </div>
   </section>
 
-  <section class="wrap section tight">${rxUploadCard()}</section>
-  ${refillCard()}
-
-  <section class="wrap section">
-    ${sectionHead('Shop by category', '', ['#/medicines', 'See all'])}
-    <div class="cat-grid">${MED_CATEGORIES.filter((c) => c.id !== 'all').map((c) => `<a class="cat-tile" href="#/medicines/${c.id}"><span class="ct-photo" style="--bg:${catTint(c.id)}">${catPhoto(c.id, c.name)}</span><span>${c.name}</span></a>`).join('')}</div>
+  <section class="wrap section tight">
+    <button type="button" class="rx-strip" data-act="rx-upload-open"><span class="rx-strip-ic" aria-hidden="true">📷</span><span><b>Have a prescription?</b><small>Upload a photo — we'll deliver the medicines</small></span><em>Upload →</em></button>
   </section>
+  ${refillCard()}
 
   <section class="wrap section">
     ${sectionHead('Top selling', '', ['#/medicines', 'See all'])}

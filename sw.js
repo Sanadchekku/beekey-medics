@@ -1,7 +1,7 @@
 // Beekey Medics service worker — makes the app installable and usable on flaky networks.
 // Code & pages: network first (always fresh when online), cache as offline fallback.
 // Photos & icons: cache first (they rarely change).
-const CACHE = 'beekey-v19';
+const CACHE = 'beekey-v20';
 const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/data.js', 'js/store.js', 'js/hex.js', 'js/partner.js',
   'js/icons.js', 'js/icons-care.js', 'js/admin.js', 'js/features.js', 'js/livemap.js', 'js/native.js', 'js/config.js', 'js/db.js', 'js/banners.js', 'js/search.js', 'js/legal.js', 'js/care.js', 'js/earnings.js', 'js/media.js', 'js/catalog.js', 'js/manage.js', 'js/art.js', 'assets/logo.svg', 'assets/icon-192.png', 'manifest.webmanifest'];
 
