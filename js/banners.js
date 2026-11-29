@@ -8,14 +8,14 @@ import { composition, ART_KEYS } from './art.js';
 
 export const BANNER_PAGES = [['home', 'Home'], ['medicines', 'Medicines'], ['doctors', 'Doctors'], ['labs', 'Lab tests']];
 /** Image per screen size. `image` (large screens) is the main one; the others fall back to it.
- *  Shapes match how the slider is drawn at that size (Home sits beside the search, so it stays 2:1). */
+ *  Shapes match how the slider is drawn at that size. */
 export const SIZES = [
-  { key: 'image', label: 'Large screen', hint: 'Monitors 1440 px+', media: '(min-width: 1440px)', w: 1920, h: 480, homeH: 960 },
-  { key: 'laptop', label: 'Laptop', hint: '1024 – 1439 px', media: '(min-width: 1024px) and (max-width: 1439px)', w: 1440, h: 480, homeH: 720 },
+  { key: 'image', label: 'Large screen', hint: 'Monitors 1440 px+', media: '(min-width: 1440px)', w: 1920, h: 480 },
+  { key: 'laptop', label: 'Laptop', hint: '1024 – 1439 px', media: '(min-width: 1024px) and (max-width: 1439px)', w: 1440, h: 480 },
   { key: 'tablet', label: 'Tablet / iPad', hint: '761 – 1023 px', media: '(min-width: 761px) and (max-width: 1023px)', w: 1200, h: 600 },
   { key: 'mobile', label: 'Mobile', hint: 'Phones · square', media: '(max-width: 760px)', w: 1080, h: 1080 },
 ];
-const sizeOf = (s, page) => ({ w: s.w, h: page === 'home' && s.homeH ? s.homeH : s.h });
+const sizeOf = (s) => ({ w: s.w, h: s.h });
 const imgFor = (b, key) => (key === 'image' ? b.image : b.images?.[key]) || '';
 /** Picks the closest uploaded image for a screen size (mobile → tablet → laptop → large). */
 const ORDER = ['mobile', 'tablet', 'laptop', 'image'];
@@ -144,7 +144,7 @@ export function bannerAdmin() {
 }
 
 function sizeCard(s, b, page) {
-  const { w, h } = sizeOf(s, page);
+  const { w, h } = sizeOf(s);
   const own = b ? imgFor(b, s.key) : '';
   const fb = !own && b ? bestFor(b, s.key) || mainOf(b) : '';
   return `<div class="bn-size" data-size="${s.key}">
@@ -202,7 +202,7 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'bn-page' && editing) { editing.page = e.target.value; return redrawSizes(); }
   const key = e.target.dataset?.bnFile;
   if (!key || !e.target.files[0] || !editing) return;
-  const { w, h } = sizeOf(SIZES.find((s) => s.key === key), editing.page);
+  const { w, h } = sizeOf(SIZES.find((s) => s.key === key));
   try { setSlot(key, await cropImage(e.target.files[0], w, h)); redrawSizes(); } catch { toast('Please choose a JPG, PNG or WebP image', 'warn'); }
 });
 document.addEventListener('click', (e) => {

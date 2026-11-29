@@ -247,13 +247,13 @@ function viewHome() {
   return `
   <section class="home-top">
     <div class="wrap home-top-in">
+      <div class="home-banner">${bannerSlider('home', 'hero-slider')}</div>
       <div class="home-search">
         <p class="hello">${user ? `Hi ${esc(user.name.split(' ')[0])} 👋` : 'Hello 👋'}</p>
         <h1>Medicines, doctors & lab tests</h1>
         ${smartSearch({ scope: 'all' })}
         <div class="quick-chips">${[['🤒 Fever', '#/medicines/fever'], ['🤧 Cold & cough', '#/medicines/cold'], ['🧬 Full body checkup', '#/labs/fullbody'], ['🩺 General physician', '#/doctors/general']].map(([l, h]) => `<a class="chip" href="${h}">${l}</a>`).join('')}</div>
       </div>
-      <div class="home-banner">${bannerSlider('home', 'hero-slider')}</div>
     </div>
   </section>
 

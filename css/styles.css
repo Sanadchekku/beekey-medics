@@ -1056,9 +1056,9 @@ body.show-top-search .top-search { display: grid; animation: pop-in .25s var(--s
   p { margin: 0; padding: 10px; } }
 .modal-search .search-sheet { padding: 22px 18px 24px; h2 { margin: 0; } .smart-search { margin-bottom: 8px; } }
 
-/* home: search left, banner slider right (desktop); stacked on phones */
+/* home: banner slider on top, greeting + search below (all screen sizes) */
 .home-top { background: var(--hero-bg); padding-block: clamp(14px, 3vw, 34px); }
-.home-top-in { display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(18px, 3vw, 40px); align-items: center; }
+.home-top-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(14px, 2vw, 24px); }
 .home-search { min-width: 0; .hello { margin: 0; font-weight: 700; color: var(--honey); } h1 { margin: 4px 0 0; font-size: clamp(1.4rem, 3vw, 2.3rem); line-height: 1.15; } }
 .quick-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .home-banner { min-width: 0; }
@@ -1161,7 +1161,7 @@ body.has-orderbar .wa-float { bottom: 96px; }
   .footer-in { gap: 18px 14px; }
   .footer-in > div:not(.footer-brand) { font-size: .9rem; }
   .cart-page { padding-bottom: 170px; }
-  .home-top-in { grid-template-columns: 1fr; gap: 4px; }
+  .home-top-in { grid-template-columns: 1fr; gap: 12px; }
   .home-search h1 { font-size: 1.3rem; }
   .hero-slider .bs-slide, .bs-slide { aspect-ratio: 2 / 1; }
   .bs-slide .bs-text { max-width: 75%; }
@@ -1368,14 +1368,14 @@ body.has-orderbar .wa-float { bottom: 96px; }
 
 /* ═════════════ banners: no colour overlay, per-device images ═════════════
    Photos show as they are. Title text sits on a clean white card instead of a gradient.
-   Shapes: phones 1:1 (square) · tablets 2:1 · laptops 3:1 · large screens 4:1 (Home banner beside the search stays 2:1). */
+   Shapes: phones 1:1 (square) · tablets 2:1 · laptops 3:1 · large screens 4:1. */
 .bs-slide picture { position: absolute; inset: 0; }
 .bs-slide:not(.has-art) .bs-text { margin: clamp(12px, 2.4vw, 28px); padding: clamp(12px, 1.8vw, 20px) clamp(14px, 2vw, 24px); max-width: min(46%, 420px); border-radius: 16px; background: #fff; color: #0c1a2e; box-shadow: 0 10px 30px -12px rgb(10 30 70 / .45);
   b { color: var(--tone); } span { color: #3b4d66; opacity: 1; } em { background: var(--tone); color: #fff; } }
 .bs-slide, .main-page .bs-slide { aspect-ratio: 2 / 1; }
-@media (min-width: 1024px) { .main-page .bs-slide { aspect-ratio: 3 / 1; } }
-@media (min-width: 1440px) { .main-page .bs-slide { aspect-ratio: 4 / 1; } }
-.hero-slider .bs-slide { aspect-ratio: 2 / 1 !important; }
+.hero-slider .bs-slide { aspect-ratio: 2 / 1; }
+@media (min-width: 1024px) { .main-page .bs-slide, .hero-slider .bs-slide { aspect-ratio: 3 / 1; } }
+@media (min-width: 1440px) { .main-page .bs-slide, .hero-slider .bs-slide { aspect-ratio: 4 / 1; } }
 @media (max-width: 760px) {
   .bs-slide, .main-page .bs-slide, .hero-slider .bs-slide { aspect-ratio: 1 / 1 !important; align-items: flex-end; }
   .bs-slide:not(.has-art) .bs-text { max-width: none; width: calc(100% - 24px); margin: 12px 12px 30px; padding: 12px 14px; }
