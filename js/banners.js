@@ -89,7 +89,12 @@ const slideTo = (slider, i) => {
   const k = (i + slides.length) % slides.length;
   track.scrollTo({ left: slides[k].offsetLeft - track.offsetLeft, behavior: 'smooth' });
 };
-const current = (track) => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+/** Index of the slide in view (slides can be narrower than the track on phones, with the next one peeking in). */
+const current = (track) => {
+  const first = track.children[0], second = track.children[1];
+  const step = second ? second.offsetLeft - first.offsetLeft : track.clientWidth;
+  return Math.round(track.scrollLeft / Math.max(1, step));
+};
 
 /** Wires up dots and swipe tracking after each render. */
 export function mountSliders(root = document) {

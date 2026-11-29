@@ -1412,3 +1412,13 @@ body.has-orderbar .wa-float { bottom: 96px; }
       .btn { width: auto !important; flex-shrink: 0; padding: 6px 12px; min-height: 0; font-size: .76rem; }
       .qty { width: auto !important; flex-shrink: 0; button { width: 26px; height: 28px; font-size: .95rem; } b { font-size: .8rem; min-width: 14px; text-align: center; } } } }
 }
+
+/* phones: smaller square banners, the next one peeks in from the side */
+@media (max-width: 760px) {
+  .bslider { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+  .bs-track { gap: 10px; scroll-padding-inline: 0; }
+  .bs-slide { flex: 0 0 80%; border-radius: 18px; box-shadow: var(--shadow-sm); }
+  .bs-slide:not(.has-art) .bs-text { width: calc(100% - 20px); margin: 10px 10px 26px; padding: 10px 12px; gap: 2px;
+    b { font-size: 1rem; } span { font-size: .72rem; line-height: 1.3; } em { margin-top: 4px; padding: 5px 12px; font-size: .74rem; } }
+  .bs-dots { bottom: 8px; left: 40%; button { background: rgb(255 255 255 / .7); box-shadow: 0 0 0 1px rgb(0 0 0 / .08); } }
+}
