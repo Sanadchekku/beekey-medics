@@ -139,9 +139,9 @@ button { cursor: pointer; }
 .danger { color: var(--danger) !important; }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--honey); color: var(--on-accent); padding: 8px 14px; border-radius: 10px; &:focus { left: 8px; } }
 
-/* Content uses the screen width: side margins grow with the screen (16 px on phones → 56 px on wide
-   laptops), capped at 1680 px so text lines stay readable on very large monitors. */
-.wrap { width: min(1680px, 100% - clamp(32px, 6vw, 112px)); margin-inline: auto; }
+/* Content always fills the window minus side gutters (16 px each side on phones → 48 px on wide
+   screens), so zooming the browser in or out re-flows the page instead of leaving it boxed in the centre. */
+.wrap { width: calc(100% - clamp(32px, 4vw, 96px)); margin-inline: auto; }
 .page { flex: 1; outline: none; padding-bottom: 40px; }
 .section { padding-block: clamp(20px, 3vw, 36px); }
 .page-head > h1 { margin-top: .2em; }
@@ -1201,11 +1201,12 @@ body.has-orderbar .wa-float { bottom: 96px; }
 }
 
 /* Large monitors (1440p, ultrawide, 4K): scale the whole interface up, like browser zoom, so text,
-   cards and buttons keep comfortable proportions instead of looking tiny with huge margins.
-   Layout widths below are in zoomed pixels, so the 1680 px content cap grows with the screen. */
-@media (min-width: 2200px) { html { zoom: 1.25; } }   /* 2560 × 1440 → lays out like 2048 px */
-@media (min-width: 2900px) { html { zoom: 1.5; } }    /* 3440 ultrawide → like 2293 px */
-@media (min-width: 3600px) { html { zoom: 2; } }      /* 3840 × 2160 (4K) → like 1920 px */
+   cards and buttons keep comfortable proportions. Only for real big screens (pixel ratio ≥ 1):
+   when someone zooms the browser OUT the pixel ratio drops below 1, and then the page simply
+   re-flows to the wider window — it must not scale itself back up and fight the user's zoom. */
+@media (min-width: 2200px) and (min-resolution: 1dppx) { html { zoom: 1.25; } }   /* 2560 × 1440 → lays out like 2048 px */
+@media (min-width: 2900px) and (min-resolution: 1dppx) { html { zoom: 1.5; } }    /* 3440 ultrawide → like 2293 px */
+@media (min-width: 3600px) and (min-resolution: 1dppx) { html { zoom: 2; } }      /* 3840 × 2160 (4K) → like 1920 px */      /* 3840 × 2160 (4K) → like 1920 px */
 
 /* ═════════════ v0.4 — partner & catalogue management ═════════════ */
 /* photo upload field */
