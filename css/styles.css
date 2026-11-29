@@ -1270,7 +1270,7 @@ body.has-orderbar .wa-float { bottom: 96px; }
 .section-head .link.see-all { border: 0; background: none; font: inherit; cursor: pointer; }
 .eta-line { margin: 0; font-size: .74rem; font-weight: 700; color: var(--ok); }
 /* lab test cards */
-.hscroll.lab-row { grid-auto-columns: minmax(210px, 230px); }
+.hscroll.lab-row { grid-template-columns: none; grid-auto-columns: 220px; align-items: stretch; gap: 14px; }
 .lab-card { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px 12px; color: var(--ink);
   .lc-img { display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; margin-bottom: 6px; img { width: 100%; height: 100%; object-fit: cover; } }
   .lc-off { position: absolute; top: 16px; left: 16px; padding: 3px 8px; border-radius: 6px; background: var(--ok); color: #fff; font-size: .7rem; font-weight: 800; }
