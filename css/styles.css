@@ -75,9 +75,7 @@
   --on-accent: #ffffff;
   --deep: #0b2a52;
   --deep-ink: #ffffff;
-  --hero-bg: radial-gradient(55% 75% at 88% 18%, rgb(26 115 232 / .16), transparent 70%),
-             radial-gradient(45% 60% at 0% 100%, rgb(18 181 198 / .14), transparent 70%),
-             linear-gradient(180deg, #eef5ff, #f9fbff);
+  --hero-bg: #f3f7fd;
   --hero-ink: #0c1a2e; --hero-muted: #50637d; --hero-line: rgb(12 26 46 / .1);
   --hero-glass: #ffffff; --hero-glass-line: rgb(12 26 46 / .12); --hero-comb-opacity: .5;
   --modal-hero-bg: radial-gradient(90% 120% at 100% 0%, rgb(18 181 198 / .45), transparent 60%), linear-gradient(135deg, #0b57c2, #1a73e8);
@@ -1074,7 +1072,6 @@ body.show-top-search .top-search { display: grid; animation: pop-in .25s var(--s
 .bs-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 .bs-slide { position: relative; flex: 0 0 100%; scroll-snap-align: start; aspect-ratio: 3 / 1; display: flex; align-items: center; color: #fff; overflow: hidden;
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  &:not(.image-only)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--tone) 0%, color-mix(in oklab, var(--tone) 70%, transparent) 45%, transparent 80%); }
   .bs-text { position: relative; z-index: 1; display: grid; gap: 4px; max-width: 62%; padding: clamp(14px, 3vw, 32px);
     b { font-size: clamp(1.05rem, 2.4vw, 1.7rem); line-height: 1.15; font-family: var(--display); }
     span { font-size: clamp(.78rem, 1.4vw, .98rem); opacity: .92; }
@@ -1303,9 +1300,8 @@ body.has-orderbar .wa-float { bottom: 96px; }
   > span { display: block; line-height: 0; } svg { width: 100%; height: auto; filter: drop-shadow(0 10px 14px rgb(10 30 70 / .18)); }
   .as-0 { width: 48%; z-index: 2; } .as-1 { width: 36%; margin-left: -9%; margin-bottom: 8%; z-index: 1; } .as-2 { width: 27%; margin-left: -7%; z-index: 3; } }
 
-/* banners with an illustration: bright gradient, soft bubbles, art on the right */
-.bs-slide.has-art { background: radial-gradient(circle at 78% 30%, rgb(255 255 255 / .28) 0 18%, transparent 19%), radial-gradient(circle at 92% 88%, rgb(255 255 255 / .18) 0 14%, transparent 15%), linear-gradient(120deg, var(--tone) 0%, var(--tone-2, var(--tone)) 100%);
-  &::after { display: none; } .bs-text { max-width: 55%; } }
+/* banners with an illustration: flat brand colour, art on the right */
+.bs-slide.has-art { background: var(--tone); .bs-text { max-width: 55%; } }
 .bs-art { position: absolute; right: 2%; top: 6%; bottom: 8%; width: 46%; display: flex; align-items: center; }
 .ba-thumb .bs-art { position: static; width: 100%; height: 100%; padding: 6px; }
 
@@ -1361,7 +1357,6 @@ body.has-orderbar .wa-float { bottom: 96px; }
 .lab-card .lc-img { aspect-ratio: 4 / 3; img { width: 100%; height: 100%; object-fit: cover; display: block; } }
 /* banner photos: keep the subject on the right, text panel on the left */
 .bs-slide img { object-position: 70% 45%; }
-.bs-slide:not(.image-only):not(.has-art)::after { background: linear-gradient(90deg, var(--tone) 0%, color-mix(in oklab, var(--tone) 82%, transparent) 34%, color-mix(in oklab, var(--tone) 25%, transparent) 58%, transparent 75%); }
 
 @media (max-width: 760px) {
   .svc-card { border-radius: 18px;
@@ -1369,5 +1364,33 @@ body.has-orderbar .wa-float { bottom: 96px; }
     .sc-text { padding: 8px 6px 10px; text-align: center; h3 { font-size: .8rem !important; } p, .svc-go { display: none; } } }
   .cat-round .ct-photo { width: 64px; height: 64px; }
   .ct-photo.round { width: 78px; }
-  .bs-slide:not(.image-only):not(.has-art)::after { background: linear-gradient(90deg, var(--tone) 0%, color-mix(in oklab, var(--tone) 85%, transparent) 45%, color-mix(in oklab, var(--tone) 20%, transparent) 75%, transparent 100%); }
 }
+
+/* ═════════════ banners: no colour overlay, per-device images ═════════════
+   Photos show as they are. Title text sits on a clean white card instead of a gradient.
+   Shapes: phones 1:1 (square) · tablets 2:1 · laptops 3:1 · large screens 4:1 (Home banner beside the search stays 2:1). */
+.bs-slide picture { position: absolute; inset: 0; }
+.bs-slide:not(.has-art) .bs-text { margin: clamp(12px, 2.4vw, 28px); padding: clamp(12px, 1.8vw, 20px) clamp(14px, 2vw, 24px); max-width: min(46%, 420px); border-radius: 16px; background: #fff; color: #0c1a2e; box-shadow: 0 10px 30px -12px rgb(10 30 70 / .45);
+  b { color: var(--tone); } span { color: #3b4d66; opacity: 1; } em { background: var(--tone); color: #fff; } }
+.bs-slide, .main-page .bs-slide { aspect-ratio: 2 / 1; }
+@media (min-width: 1024px) { .main-page .bs-slide { aspect-ratio: 3 / 1; } }
+@media (min-width: 1440px) { .main-page .bs-slide { aspect-ratio: 4 / 1; } }
+.hero-slider .bs-slide { aspect-ratio: 2 / 1 !important; }
+@media (max-width: 760px) {
+  .bs-slide, .main-page .bs-slide, .hero-slider .bs-slide { aspect-ratio: 1 / 1 !important; align-items: flex-end; }
+  .bs-slide:not(.has-art) .bs-text { max-width: none; width: calc(100% - 24px); margin: 12px 12px 30px; padding: 12px 14px; }
+  .bs-slide.has-art { align-items: flex-start; .bs-text { max-width: 100%; } }
+  .bs-slide.has-art .bs-art { top: auto; bottom: 8%; width: 70%; height: 55%; right: 4%; }
+}
+/* admin: one upload per screen size */
+.bn-sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.bn-size { display: grid; gap: 6px; align-content: start; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2);
+  > b { font-size: .86rem; } small { color: var(--muted); font-size: .74rem; }
+  .bn-prev { position: relative; border-radius: 10px; overflow: hidden; background: var(--line); display: grid; place-items: center; color: var(--muted); font-size: .74rem; text-align: center;
+    img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } &.fallback img { opacity: .45; } i { position: relative; font-style: normal; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgb(255 255 255 / .85); color: #3b4d66; } }
+  .bn-btns { display: flex; gap: 6px; flex-wrap: wrap; .btn { padding: 6px 12px; min-height: 0; } }
+  input[type=file] { display: none; } }
+.ba-thumb { display: flex; gap: 4px; background: none; aspect-ratio: auto; img { border-radius: 8px; } .t-big { flex: 3; aspect-ratio: 3 / 1; } .t-sq { flex: 1; aspect-ratio: 1; } }
+.ba-thumb > span { position: relative; overflow: hidden; border-radius: 8px; background: var(--tone, var(--line)); }
+.ba-thumb > span img { position: absolute; inset: 0; }
+@media (max-width: 760px) { .bn-sizes { grid-template-columns: 1fr; } }
