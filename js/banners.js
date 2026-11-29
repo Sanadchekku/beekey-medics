@@ -13,7 +13,7 @@ export const SIZES = [
   { key: 'image', label: 'Large screen', hint: 'Monitors 1440 px+', media: '(min-width: 1440px)', w: 1920, h: 480 },
   { key: 'laptop', label: 'Laptop', hint: '1024 – 1439 px', media: '(min-width: 1024px) and (max-width: 1439px)', w: 1440, h: 480 },
   { key: 'tablet', label: 'Tablet / iPad', hint: '761 – 1023 px', media: '(min-width: 761px) and (max-width: 1023px)', w: 1200, h: 600 },
-  { key: 'mobile', label: 'Mobile', hint: 'Phones · square', media: '(max-width: 760px)', w: 1080, h: 1080 },
+  { key: 'mobile', label: 'Mobile', hint: 'Phones', media: '(max-width: 760px)', w: 1080, h: 540 },
 ];
 const sizeOf = (s) => ({ w: s.w, h: s.h });
 const imgFor = (b, key) => (key === 'image' ? b.image : b.images?.[key]) || '';
@@ -133,7 +133,7 @@ export function bannerAdmin() {
       <div class="chips">${BANNER_PAGES.map(([id, label]) => `<button class="chip ${astate.page === id ? 'on' : ''}" data-act="bn-page" data-id="${id}">${label} <small>${all.filter((b) => b.page === id && b.status === 'active').length}</small></button>`).join('')}</div>
       <button class="btn btn-primary" data-act="bn-edit" data-id="new">＋ Add banner</button>
     </div>
-    <p class="muted small">Banners show as a swipeable slider at the top of the ${esc(BANNER_PAGES.find(([id]) => id === astate.page)[1])} page. Upload a separate image for large screens, laptops, tablets and phones (phones use a square image) — any size you skip uses the next bigger one. Changes go live on every phone instantly.</p>
+    <p class="muted small">Banners show as a swipeable slider at the top of the ${esc(BANNER_PAGES.find(([id]) => id === astate.page)[1])} page. Upload a separate image for large screens, laptops, tablets and phones (phones use a 2:1 rectangle) — any size you skip uses the next bigger one. Changes go live on every phone instantly.</p>
     <div class="banner-admin">${list.length ? list.map((b, i) => `
       <div class="ba-row card ${b.status !== 'active' ? 'off' : ''}">
         <div class="ba-thumb tone-${esc(b.tone || 'blue')}">${hasImage(b) ? `<span class="t-big"><img src="${esc(mainOf(b))}" alt="" loading="lazy" /></span><span class="t-sq" title="Mobile"><img src="${esc(bestFor(b, 'mobile'))}" alt="" loading="lazy" /></span>` : b.art ? `<span class="t-big"><span class="bs-art">${composition(b.art)}</span></span>` : ''}</div>

@@ -1343,7 +1343,7 @@ body.has-orderbar .wa-float { bottom: 96px; }
 /* ═════════════ bright real photos (v2) ═════════════ */
 .ct-photo { display: block; width: 100%; aspect-ratio: 1; border-radius: 20px; overflow: hidden; background: var(--bg, var(--surface-2)); box-shadow: 0 6px 18px -8px rgb(10 30 70 / .35); transition: transform .3s var(--spring), box-shadow .3s;
   img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--spring); }
-  &.round { border-radius: 50%; width: 92px; } }
+  &.round { border-radius: 18px; width: 92px; } }
 .cat-tile:hover .ct-photo, .spec-chip:hover .ct-photo { transform: translateY(-3px); box-shadow: 0 12px 24px -10px rgb(10 30 70 / .45); img { transform: scale(1.06); } }
 .cat-round .ct-photo { width: 76px; height: 76px; border-radius: 50%; outline: 3px solid transparent; outline-offset: 2px; }
 .cat-round button.on .ct-photo { outline-color: var(--honey); }
@@ -1363,12 +1363,12 @@ body.has-orderbar .wa-float { bottom: 96px; }
     .sc-photo { aspect-ratio: 1; } .sc-tag { display: none; }
     .sc-text { padding: 8px 6px 10px; text-align: center; h3 { font-size: .8rem !important; } p, .svc-go { display: none; } } }
   .cat-round .ct-photo { width: 64px; height: 64px; }
-  .ct-photo.round { width: 78px; }
+  .ct-photo.round { width: 78px; border-radius: 14px; }
 }
 
 /* ═════════════ banners: no colour overlay, per-device images ═════════════
    Photos show as they are. Title text sits on a clean white card instead of a gradient.
-   Shapes: phones 1:1 (square) · tablets 2:1 · laptops 3:1 · large screens 4:1. */
+   Shapes: phones 2:1 · tablets 2:1 · laptops 3:1 · large screens 4:1. */
 .bs-slide picture { position: absolute; inset: 0; }
 .bs-slide:not(.has-art) .bs-text { margin: clamp(12px, 2.4vw, 28px); padding: clamp(12px, 1.8vw, 20px) clamp(14px, 2vw, 24px); max-width: min(46%, 420px); border-radius: 16px; background: #fff; color: #0c1a2e; box-shadow: 0 10px 30px -12px rgb(10 30 70 / .45);
   b { color: var(--tone); } span { color: #3b4d66; opacity: 1; } em { background: var(--tone); color: #fff; } }
@@ -1377,10 +1377,7 @@ body.has-orderbar .wa-float { bottom: 96px; }
 @media (min-width: 1024px) { .main-page .bs-slide, .hero-slider .bs-slide { aspect-ratio: 3 / 1; } }
 @media (min-width: 1440px) { .main-page .bs-slide, .hero-slider .bs-slide { aspect-ratio: 4 / 1; } }
 @media (max-width: 760px) {
-  .bs-slide, .main-page .bs-slide, .hero-slider .bs-slide { aspect-ratio: 1 / 1 !important; align-items: flex-end; }
-  .bs-slide:not(.has-art) .bs-text { max-width: none; width: calc(100% - 24px); margin: 12px 12px 30px; padding: 12px 14px; }
-  .bs-slide.has-art { align-items: flex-start; .bs-text { max-width: 100%; } }
-  .bs-slide.has-art .bs-art { top: auto; bottom: 8%; width: 70%; height: 55%; right: 4%; }
+  .bs-slide, .main-page .bs-slide, .hero-slider .bs-slide { aspect-ratio: 2 / 1 !important; }
 }
 /* admin: one upload per screen size */
 .bn-sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
@@ -1413,10 +1410,18 @@ body.has-orderbar .wa-float { bottom: 96px; }
       .qty { width: auto !important; flex-shrink: 0; button { width: 26px; height: 28px; font-size: .95rem; } b { font-size: .8rem; min-width: 14px; text-align: center; } } } }
 }
 
-/* phones: one square banner at a time, a bit smaller than the screen width and centred */
+/* phones: full-width rectangular banner (2:1), one at a time, compact text card on the left */
 @media (max-width: 760px) {
-  .bslider { width: min(80%, 340px); margin-inline: auto; border-radius: 18px; }
-  .bs-slide:not(.has-art) .bs-text { width: calc(100% - 20px); margin: 10px 10px 26px; padding: 10px 12px; gap: 2px;
-    b { font-size: 1rem; } span { font-size: .72rem; line-height: 1.3; } em { margin-top: 4px; padding: 5px 12px; font-size: .74rem; } }
+  .bslider { border-radius: 16px; }
+  .bs-slide:not(.has-art) .bs-text { max-width: 62%; margin: 10px; padding: 9px 11px; gap: 2px; border-radius: 12px;
+    b { font-size: .92rem; line-height: 1.2; }
+    span { font-size: .68rem; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    em { margin-top: 4px; padding: 4px 10px; font-size: .7rem; } }
+  .bs-slide.has-art .bs-text { max-width: 58%; padding: 12px; b { font-size: .95rem; } span { font-size: .7rem; } em { font-size: .7rem; padding: 4px 10px; } }
   .bs-dots { bottom: 8px; button { background: rgb(255 255 255 / .7); box-shadow: 0 0 0 1px rgb(0 0 0 / .08); } }
 }
+
+/* specialist cards: square photo filling the card width */
+.ct-photo > .ph { display: block; width: 100%; height: 100%; }
+.spec-chip .ct-photo.round { width: 100%; border-radius: 14px; }
+.spec-chip { padding: 8px 8px 12px; }
