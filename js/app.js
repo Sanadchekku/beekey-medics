@@ -15,6 +15,7 @@ import { CONFIG } from './config.js';
 import { connectCloud, cloud } from './db.js';
 import { mountMaps, TIMELAPSE, orderParts, askLocation, locActions } from './livemap.js';
 import { renderAdmin, adminActions, handleAdminSubmit, fieldsHTML, formData } from './admin.js';
+import { pay, payLabel } from './pay.js';
 import { bannerSlider, mountSliders, ensureBanners, bannerActions, handleBannerSubmit } from './banners.js';
 import { smartSearch, watchMainSearch, searchActions } from './search.js';
 import { viewLegal, LEGAL_PAGES, platformNote } from './legal.js';
@@ -405,7 +406,7 @@ function viewCart() {
         <div class="sum-row total"><span>To pay</span><span>${inr(t.total)}</span></div>
         ${t.fee ? `<p class="muted small">Add ${inr(299 - t.sub)} more for free delivery</p>` : ''}
         <div class="deliver-to">${user ? `<div class="dt-row"><span>📍 Deliver to <b>${esc(user.name)}</b></span><button class="btn btn-sm btn-ghost" data-act="loc-change">${user.loc ? 'Change' : 'Set on map'}</button></div><p class="muted small">${esc(user.address)}</p>${user.loc ? '' : '<p class="small warn-txt">You will confirm the exact location on the map before ordering.</p>'}` : '<span class="muted">📍 You will pick your delivery location on the map at checkout</span>'}</div>
-        <p class="muted small">💵 Pay on delivery (online payments coming soon)</p>
+        <p class="muted small pay-methods">Pay by <b>UPI</b>, <b>card</b> or <b>cash on delivery</b></p>
         <button class="btn btn-primary btn-block" data-act="checkout">${user ? 'Place order' : 'Login & place order'}</button>
         <p class="muted small">🏪 Sold and delivered by the nearest licensed partner pharmacy. Free cancellation until pickup · <a href="#/legal/refunds">Refund policy</a></p>
       </aside>
@@ -683,7 +684,8 @@ function viewTrack({ id }) {
           ${o.items.map((i) => `<div class="sum-row"><span class="with-art">${medPhoto(byId(MEDICINES, i.id), 'med-photo xs')}${esc(i.name)} × ${i.qty}</span><span>${inr(i.price * i.qty)}</span></div>`).join('')}
           ${o.custom.map((i) => `<div class="sum-row"><span>${esc(i.name)} <small class="muted">${esc(i.dose || '')}</small></span><span class="muted small">price at shop</span></div>`).join('')}
           ${o.fee ? `<div class="sum-row"><span>Delivery</span><span>${inr(o.fee)}</span></div>` : ''}
-          <div class="sum-row total"><span>Total (pay on delivery)</span><span>${inr(o.total)}</span></div>
+          <div class="sum-row total"><span>Total</span><span>${inr(o.total)}</span></div>
+          <p class="pay-line small">${payLabel(o.payment, 'Pay on delivery')}${o.payment?.refundRef ? ` · Ref ${esc(o.payment.refundRef)}` : ''}</p>
         </div>
         <details class="card hex-how"><summary>⬡ How we picked this medical shop</summary>
           <p class="muted small">🏪 Sold & dispensed by <b>${esc(shop.name)}</b>, a licensed partner pharmacy. <a href="#/legal/platform">About the platform</a></p>
@@ -879,7 +881,7 @@ function setCart(id, delta) {
 }
 
 /** Creates a medicine order routed by hex search to the nearest pharmacy that stocks every catalogue item. */
-export function createMedicineOrder({ user, items, custom = [], source, appointmentId = null, rxFile = '' }) {
+export function createMedicineOrder({ user, items, custom = [], source, appointmentId = null, rxFile = '', payment = null }) {
   const ids = items.map((i) => i.id);
   let res = hexSearch(user, SHOPS, (s) => ids.every((id) => stocks(s, byId(MEDICINES, id))));
   if (!res.best) res = hexSearch(user, SHOPS); // fall back to nearest shop; they can source missing items
@@ -891,7 +893,7 @@ export function createMedicineOrder({ user, items, custom = [], source, appointm
     customer: { name: user.name, phone: user.phone, address: user.address, x: user.x, y: user.y },
     items, custom, shopId: res.best.id, distanceKm: res.distanceKm, rings: res.ringsSearched,
     riderId: null, status: 'placed', timeline: [{ s: 'placed', at: now() }],
-    eta: etaMinutes(res.distanceKm) + 10, fee, total: sub + fee,
+    eta: etaMinutes(res.distanceKm) + 10, fee, total: sub + fee, payment,
   };
   store.set(({ orders }) => ({ orders: [...orders, order] }));
   return order;
@@ -977,8 +979,12 @@ const actions = {
     const t = cartTotals(cart);
     if (t.items.some((i) => i.rx) && !rxFileName) { render(); return toast('Please upload a prescription for Rx items', 'warn'); }
     // Always confirm where to deliver before the order goes to a pharmacy.
-    askLocation({ title: 'Where should we deliver?', cta: `Deliver here · place order (${inr(t.total)})`, onConfirm: (u) => {
-      const order = createMedicineOrder({ user: u, items: t.items.map(({ id, name, price, qty }) => ({ id, name, price, qty })), source: 'cart', rxFile: rxFileName });
+    askLocation({ title: 'Where should we deliver?', cta: `Deliver here · continue to payment (${inr(t.total)})`, onConfirm: async (u) => {
+      // check a pharmacy delivers here before taking any money
+      if (!hexSearch(u, SHOPS).best) return toast('No Beekey partner pharmacy delivers to this location yet — we are adding new branches soon', 'warn');
+      const payment = await pay({ amount: t.total, title: `Medicine order · ${t.items.reduce((n, i) => n + i.qty, 0)} item(s)`, cod: 'Cash on delivery' });
+      if (!payment) return toast('Payment cancelled — your cart is saved', 'warn');
+      const order = createMedicineOrder({ user: u, items: t.items.map(({ id, name, price, qty }) => ({ id, name, price, qty })), source: 'cart', rxFile: rxFileName, payment });
       if (!order) return;
       store.set({ cart: [] });
       rxFileName = '';
@@ -989,16 +995,22 @@ const actions = {
 
   'doc-date': ({ id }) => { ui.docDate = id; ui.docSlot = null; render(); },
   'doc-slot': ({ id }) => { ui.docSlot = id; render(); },
-  'book-doctor': ({ id }) => requireLogin('Login to confirm your consultation.', () => {
+  'book-doctor': ({ id }) => requireLogin('Login to confirm your consultation.', async () => {
     const d = byId(DOCTORS, id), { user } = S(), who = patientOf(user);
     if (!ui.docSlot || slotState(id, ui.docDate, ui.docSlot) !== 'free') { render(); return toast('That slot was just taken — please pick another', 'warn'); }
-    const appt = { id: uid('AP'), userId: user.id, patient: { name: who.name, relation: who.relation, phone: user.phone }, doctorId: id, date: ui.docDate, slot: ui.docSlot, mode: 'online', meet: meetCode(), symptoms: ui.symptoms.trim(), status: 'upcoming', fee: d.fee, prescription: null, orderId: null, createdAt: now() };
+    const date = ui.docDate, slot = ui.docSlot, symptoms = ui.symptoms.trim();
+    // consultations are paid online before the call (no cash option)
+    const payment = await pay({ amount: d.fee, title: `Video consultation · ${d.name} · ${fmtDate(date)} ${slot}`, cod: false });
+    if (!payment) return toast('Payment cancelled — the slot is not booked yet', 'warn');
+    if (slotState(id, date, slot) !== 'free') { render(); return toast('Sorry, that slot was taken while you paid — your payment will be refunded in 5–7 days', 'warn'); }
+    const appt = { id: uid('AP'), userId: user.id, patient: { name: who.name, relation: who.relation, phone: user.phone }, doctorId: id, date, slot, mode: 'online', meet: meetCode(), symptoms, status: 'upcoming', fee: d.fee, payment, prescription: null, orderId: null, createdAt: now() };
     store.set(({ appointments }) => ({ appointments: [...appointments, appt] }));
     ui.docSlot = null; ui.symptoms = '';
     render();
     openModal(`<div class="success">
       <div class="success-icon">✓</div><h2>Consultation booked!</h2>
       <p>${esc(d.name)} · ${fmtDate(appt.date)} at <b>${appt.slot}</b></p>
+      <p class="pay-line small">${payLabel(payment)} · ${inr(d.fee)}</p>
       <div class="meet-box big"><span>📹</span><div><small class="muted">Your Google Meet link</small><code>${appt.meet.replace('https://', '')}</code></div><a class="btn btn-sm btn-primary" href="${appt.meet}" target="_blank" rel="noopener">Join</a></div>
       <p class="muted small">Join 5 minutes early. After the call your prescription appears in <b>My orders</b> and medicines are routed to the nearest pharmacy automatically.</p>
       <a class="btn btn-dark" href="#/orders/consults" data-act="close-modal">View my consultations</a></div>`);
@@ -1012,16 +1024,19 @@ const actions = {
     if (ui.homeCollect && byId(LABS, ui.labId)?.home) return askLocation({ title: 'Where should we collect the sample?', cta: 'Confirm address & book test', what: 'lab', serves: () => [byId(LABS, ui.labId)], onConfirm: () => actions['book-lab-go']({ id }) });
     actions['book-lab-go']({ id });
   }),
-  'book-lab-go': ({ id }) => {
+  'book-lab-go': async ({ id }) => {
     const { user } = S(), l = byId(LABS, ui.labId), who = patientOf(user);
-    const b = { id: uid('LB'), userId: user.id, patient: { name: who.name, relation: who.relation, phone: user.phone, address: user.address, x: user.x, y: user.y }, testId: id, labId: l.id, price: l.prices[id], date: ui.labDate, slot: ui.labSlot, home: ui.homeCollect && l.home, status: 'booked', createdAt: now() };
+    const home = !!(ui.homeCollect && l.home), date = ui.labDate, slot = ui.labSlot;
+    const payment = await pay({ amount: l.prices[id], title: `${byId(TESTS, id).name} · ${l.name}`, cod: home ? 'Pay at sample collection' : 'Pay at the lab' });
+    if (!payment) return toast('Payment cancelled — the test is not booked yet', 'warn');
+    const b = { id: uid('LB'), userId: user.id, patient: { name: who.name, relation: who.relation, phone: user.phone, address: user.address, x: user.x, y: user.y }, testId: id, labId: l.id, price: l.prices[id], date, slot, home, payment, status: 'booked', createdAt: now() };
     store.set(({ labBookings }) => ({ labBookings: [...labBookings, b] }));
     ui.labSlot = null;
     render();
     openModal(`<div class="success"><div class="success-icon">✓</div><h2>Test booked!</h2>
       <p>${esc(byId(TESTS, id).name)} with <b>${esc(l.name)}</b></p>
       <p class="muted">${fmtDate(b.date)} at ${b.slot} · ${b.home ? '🏠 Sample collection at your address' : '🏥 Please visit the lab'}</p>
-      <p class="muted small">${esc(byId(TESTS, id).prep)}. Pay ${inr(b.price)} at collection.</p>
+      <p class="muted small">${esc(byId(TESTS, id).prep)}. ${payment.method === 'cod' ? `Pay ${inr(b.price)} ${home ? 'at sample collection' : 'at the lab'}.` : `Paid ${inr(b.price)} online ✓`}</p>
       <a class="btn btn-dark" href="#/orders/tests" data-act="close-modal">View my bookings</a></div>`);
   },
   'view-report': ({ id }) => {

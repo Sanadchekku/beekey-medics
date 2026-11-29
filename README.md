@@ -140,7 +140,11 @@ scripts/export-icons.mjs  `npm run icons` → 54 standalone SVGs + preview sheet
 3. **Real OTP.** MSG91 or Firebase Phone Auth.
 3. **Real hex index.** Use [`h3-js`](https://github.com/uber/h3-js) at resolution 8 on real lat/lng. Store each partner's H3 cell, then run `gridDisk(customerCell, k)` with k = 1, 2, 3… The logic is already the same as in `hex.js`.
 4. **Google Meet links.** Google Calendar API `events.insert` with `conferenceData.createRequest`. Use the doctor's Google account (OAuth) or a Workspace service account.
-5. **Payments.** Razorpay, for consult fees upfront and COD/UPI for medicines.
+5. **Payments.** Built in `js/pay.js`: cash on delivery, UPI and cards (consultations are online only). It runs in **demo mode** (`config.js → payments.mode: 'demo'`), where no money moves. Test card `4111 1111 1111 1111`; `fail@upi` or card `4000 0000 0000 0002` simulates a decline. To go live with **Razorpay**:
+   1. Complete Razorpay KYC. A pharmacy marketplace needs the business PAN, GST, bank account and website policies, and Razorpay may ask for partner drug-licence details.
+   2. Set `payments.mode: 'razorpay'` and `razorpayKeyId: 'rzp_live_…'` in `config.js`. The Key ID is public.
+   3. Add the environment variables `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` on Vercel. Never put the secret in the code. `api/pay/order.mjs` creates the order and `api/pay/verify.mjs` checks the signature. Both are plain Node, so they also run on your own server.
+   4. Before launch: work out the amount on the server, add a Razorpay webhook (`payment.captured` / `refund.processed`) and use the Refunds API for cancellations. Razorpay Route can split each payment to the partner automatically.
 6. **Compliance (India).** Verify the doctor's NMC/State Medical Council registration and the pharmacy's drug licence during onboarding. Follow the Telemedicine Practice Guidelines 2020. Schedule H/H1/X drugs need a valid prescription.
 7. **Live GPS & maps.** The rider app sends GPS fixes every few seconds over Supabase Realtime or a WebSocket, and the map markers follow those fixes instead of the simulation in `livemap.js`. The public OpenStreetMap tile, Nominatim geocoding and OSRM demo servers are only for demos: in production use Google Maps Platform, Mapbox, MapTiler, or self-hosted tiles and OSRM.
 8. **Notifications.** WhatsApp/SMS and web push for order status.

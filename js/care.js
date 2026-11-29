@@ -5,12 +5,14 @@
 //                  – after delivery the customer can request a return within CONFIG.returnDays:
 //                    requested → approved / rejected (pharmacy) → refunded (Beekey admin).
 // Consultations    – cancel until the slot starts.   Lab tests – cancel until sample collection.
-// Payments are cash on delivery today, so a refund is paid to the customer's UPI ID / bank.
+// Cancelling something paid online refunds it to the same UPI / card automatically (see pay.js).
+// Returns after delivery are refunded to the customer's UPI ID / bank, or to the original online payment.
 
 import { CONFIG } from './config.js';
 import { store, now } from './store.js';
 import { SHOPS, byId } from './data.js';
 import { esc, inr, S, openModal, closeModal, toast, render, fmtTime } from './app.js';
+import { isPaidOnline, refundOf } from './pay.js';
 
 export const CANCELLABLE = ['placed', 'accepted', 'ready'];   // before pickup
 const RET_LABEL = { requested: 'Return requested', approved: 'Return approved', rejected: 'Return declined', refunded: 'Refunded' };
@@ -26,7 +28,7 @@ const patchOrder = (id, fn) => store.set(({ orders }) => ({ orders: orders.map((
 export function orderCareBox(o) {
   if (o.status === 'cancelled') {
     return `<div class="card care-box cancelled"><b>✕ Order cancelled</b><p class="muted small">${o.cancel?.by === 'shop' ? `Declined by the pharmacy — ${esc(o.cancel.reason)}` : `You cancelled this order${o.cancel?.reason ? ` · ${esc(o.cancel.reason)}` : ''}`} · ${fmtTime(o.cancel?.at || o.createdAt)}</p>
-      <p class="small">💵 Nothing was charged (cash on delivery).</p></div>`;
+      <p class="small">${o.payment?.status === 'refunded' ? `↩️ ${inr(o.payment.amount)} refunded to your ${o.payment.method === 'upi' ? 'UPI' : 'card'} · 5–7 working days · Ref ${esc(o.payment.refundRef)}` : '💵 Nothing was charged (cash on delivery).'}</p></div>`;
   }
   if (o.ret) {
     const r = o.ret;
@@ -74,7 +76,7 @@ const RET_REASONS = ['Damaged or leaking', 'Wrong item delivered', 'Item missing
 const radios = (name, list) => list.map((r, i) => `<label class="check"><input type="radio" name="${name}" value="${esc(r)}" ${i ? '' : 'checked'} /> <span>${esc(r)}</span></label>`).join('');
 
 export const careActions = {
-  'order-cancel': ({ id }) => openModal(`<div class="modal-body care-modal"><h2>Cancel this order?</h2><p class="muted small">Nothing is charged — you pay only on delivery.</p>
+  'order-cancel': ({ id }) => openModal(`<div class="modal-body care-modal"><h2>Cancel this order?</h2><p class="muted small">${isPaidOnline(S().orders.find((o) => o.id === id)?.payment) ? 'Your online payment will be refunded to the same UPI / card in 5–7 working days.' : 'Nothing is charged — you pay only on delivery.'}</p>
     <form data-form="cancel" data-id="${id}">${radios('reason', REASONS)}<button class="btn btn-primary btn-block danger-btn">Yes, cancel order</button></form></div>`, 'modal-login'),
   'order-return': ({ id }) => {
     const o = S().orders.find((x) => x.id === id);
@@ -102,14 +104,16 @@ export const careActions = {
     toast('Marked as refunded'); render();
   },
   'appt-cancel': ({ id }) => {
-    if (!confirm('Cancel this consultation? You are not charged.')) return;
-    store.set(({ appointments }) => ({ appointments: appointments.map((a) => (a.id === id ? { ...a, status: 'cancelled', cancel: { at: now(), by: 'customer' } } : a)) }));
-    toast('Consultation cancelled', 'warn'); render();
+    const paid = isPaidOnline(S().appointments.find((a) => a.id === id)?.payment);
+    if (!confirm(`Cancel this consultation? ${paid ? 'Your payment will be refunded in 5–7 working days.' : 'You are not charged.'}`)) return;
+    store.set(({ appointments }) => ({ appointments: appointments.map((a) => (a.id === id ? { ...a, status: 'cancelled', payment: refundOf(a.payment), cancel: { at: now(), by: 'customer' } } : a)) }));
+    toast(paid ? 'Consultation cancelled — refund started' : 'Consultation cancelled', 'warn'); render();
   },
   'lab-cancel': ({ id }) => {
-    if (!confirm('Cancel this lab test booking? You are not charged.')) return;
-    store.set(({ labBookings }) => ({ labBookings: labBookings.map((b) => (b.id === id ? { ...b, status: 'cancelled', cancel: { at: now(), by: 'customer' } } : b)) }));
-    toast('Lab booking cancelled', 'warn'); render();
+    const paid = isPaidOnline(S().labBookings.find((b) => b.id === id)?.payment);
+    if (!confirm(`Cancel this lab test booking? ${paid ? 'Your payment will be refunded in 5–7 working days.' : 'You are not charged.'}`)) return;
+    store.set(({ labBookings }) => ({ labBookings: labBookings.map((b) => (b.id === id ? { ...b, status: 'cancelled', payment: refundOf(b.payment), cancel: { at: now(), by: 'customer' } } : b)) }));
+    toast(paid ? 'Lab booking cancelled — refund started' : 'Lab booking cancelled', 'warn'); render();
   },
 };
 
@@ -120,8 +124,9 @@ export function handleCareSubmit(form) {
     const o = S().orders.find((x) => x.id === id);
     if (!o || !CANCELLABLE.includes(o.status)) { closeModal(); toast('This order can no longer be cancelled — it is already on the way', 'warn'); render(); return true; }
     const by = form.dataset.form === 'decline' ? 'shop' : 'customer';
-    patchOrder(id, (x) => ({ ...x, status: 'cancelled', cancel: { at: now(), by, reason: d.get('reason') }, timeline: [...x.timeline, { s: 'cancelled', at: now() }] }));
-    closeModal(); toast(by === 'shop' ? 'Order declined — the customer has been informed' : 'Order cancelled. Nothing was charged.', 'warn'); render();
+    const paid = isPaidOnline(o.payment);
+    patchOrder(id, (x) => ({ ...x, status: 'cancelled', payment: refundOf(x.payment), cancel: { at: now(), by, reason: d.get('reason') }, timeline: [...x.timeline, { s: 'cancelled', at: now() }] }));
+    closeModal(); toast(by === 'shop' ? `Order declined — the customer has been informed${paid ? ' and refunded' : ''}` : paid ? 'Order cancelled — refund started to your UPI / card' : 'Order cancelled. Nothing was charged.', 'warn'); render();
     return true;
   }
   if (form.dataset.form === 'return') {

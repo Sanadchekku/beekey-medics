@@ -38,4 +38,14 @@ export const CONFIG = {
   riderPay: { base: 30, perKm: 5 },
   // Customers can request a return within this many days of delivery.
   returnDays: 7,
+
+  // Payments: Cash on delivery + UPI + cards.
+  //   mode 'demo'     — online payments are simulated, no money moves (current setting).
+  //   mode 'razorpay' — real payments: put your Razorpay *Key ID* below (it is public, safe here) and set
+  //                     RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET as environment variables on Vercel.
+  //                     Never put the Key Secret in this file.
+  payments: {
+    mode: 'demo',
+    razorpayKeyId: '',
+  },
 };
