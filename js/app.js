@@ -14,6 +14,7 @@ import { isNative, setStatusBar } from './native.js';
 import { CONFIG } from './config.js';
 import { connectCloud, cloud } from './db.js';
 import { mountMaps, TIMELAPSE, orderParts, askLocation, locActions } from './livemap.js';
+import { paylogActions } from './paylog.js';
 import { renderAdmin, adminActions, handleAdminSubmit, fieldsHTML, formData } from './admin.js';
 import { pay, payLabel } from './pay.js';
 import { bannerSlider, mountSliders, ensureBanners, bannerActions, handleBannerSubmit } from './banners.js';
@@ -1059,7 +1060,7 @@ function finishLogin(user) {
   fn ? fn() : render();
 }
 
-Object.assign(actions, partnerActions, adminActions, featureActions, locActions, bannerActions, searchActions, careActions, earningsActions, catalogActions, manageActions, {
+Object.assign(actions, partnerActions, adminActions, featureActions, locActions, bannerActions, searchActions, careActions, earningsActions, catalogActions, manageActions, paylogActions, {
   'loc-change': () => requireLogin('Login to set your delivery location.', () => askLocation({ title: 'Set your delivery location', cta: 'Save location', onConfirm: () => { toast('Delivery location saved'); render(); } })),
   'lab-sim': ({ id }) => { store.set(({ labBookings }) => ({ labBookings: labBookings.map((x) => (x.id === id ? { ...x, status: 'enroute', enrouteAt: now() } : x)) })); render(); },
 });

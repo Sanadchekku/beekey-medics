@@ -12,6 +12,7 @@ import { adminReturns, pendingReturns } from './care.js';
 import { adminPayouts, payoutsDue } from './earnings.js';
 import { adminProducts, pendingProducts } from './catalog.js';
 import { imageField, pickedImage } from './media.js';
+import { adminPayments, refundsToIssue } from './paylog.js';
 
 const ADMIN_USER = 'admin';
 const ADMIN_PASS = 'beekey@2026';
@@ -181,7 +182,7 @@ export function renderAdmin() {
   const count = (k) => net[k].filter((p) => p.status !== 'removed').length;
   const live = st.orders.filter((o) => o.status === 'ready' || o.status === 'picked');
   const tabs = [['pending', '📥 Pending', apps.length], ['map', '🗺️ Live map', live.length], ...Object.keys(NETWORK_KINDS).map((k) => [k, `${ROLES[k].icon} ${KIND_LABEL[k]}`, count(k)]),
-    ['products', '💊 Medicines', pendingProducts()], ['banners', '🖼️ Banners', (st.banners || []).filter((b) => b.status === 'active').length], ['returns', '↩️ Returns', pendingReturns()], ['payouts', '💰 Payouts', payoutsDue()]];
+    ['products', '💊 Medicines', pendingProducts()], ['banners', '🖼️ Banners', (st.banners || []).filter((b) => b.status === 'active').length], ['payments', '💳 Payments', refundsToIssue()], ['returns', '↩️ Returns', pendingReturns()], ['payouts', '💰 Payouts', payoutsDue()]];
   let body;
   if (state.tab === 'pending') {
     body = apps.length ? `<div class="row-list">${apps.map(applicationCard).join('')}</div>`
@@ -192,6 +193,8 @@ export function renderAdmin() {
     body = bannerAdmin();
   } else if (state.tab === 'returns') {
     body = adminReturns();
+  } else if (state.tab === 'payments') {
+    body = adminPayments();
   } else if (state.tab === 'payouts') {
     body = adminPayouts();
   } else if (state.tab === 'map') {
