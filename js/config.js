@@ -40,12 +40,13 @@ export const CONFIG = {
   returnDays: 7,
 
   // Payments: Cash on delivery + UPI + cards.
-  //   mode 'demo'     — online payments are simulated, no money moves (current setting).
-  //   mode 'razorpay' — real payments: put your Razorpay *Key ID* below (it is public, safe here) and set
-  //                     RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET as environment variables on Vercel.
+  //   mode 'demo'     — online payments are simulated inside the app, no Razorpay at all.
+  //   mode 'razorpay' — Razorpay Checkout. The Key ID below is public (safe here). The Key Secret is set
+  //                     ONLY as an environment variable on Vercel (RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET).
   //                     Never put the Key Secret in this file.
+  //   rzp_test_… keys = Razorpay test mode (no real money). Swap for rzp_live_… after KYC to go live.
   payments: {
-    mode: 'demo',
-    razorpayKeyId: '',
+    mode: 'razorpay',
+    razorpayKeyId: 'rzp_test_U6sRkHXk68bjKx',
   },
 };

@@ -14,7 +14,7 @@
 
 import { CONFIG } from './config.js';
 import { uid, now } from './store.js';
-import { esc, inr, openModal, closeModal, toast } from './app.js';
+import { esc, inr, openModal, closeModal, toast, S } from './app.js';
 
 const P = () => CONFIG.payments || { mode: 'demo' };
 export const payMode = () => P().mode || 'demo';
@@ -57,17 +57,18 @@ function sheet(error = '') {
     <div class="modal-body pay-sheet">
       <h2>Payment</h2>
       <p class="muted small">${esc(s.title)} · <b>${inr(s.amount)}</b></p>
-      ${payMode() === 'demo' ? '<p class="pay-demo">🧪 Demo mode — no money is charged. Test card <code>4111 1111 1111 1111</code>, any future expiry, any CVV.</p>' : ''}
+      ${payMode() === 'demo' ? '<p class="pay-demo">🧪 Demo mode — no money is charged. Test card <code>4111 1111 1111 1111</code>, any future expiry, any CVV.</p>'
+        : String(P().razorpayKeyId).startsWith('rzp_test_') ? '<p class="pay-demo">🧪 Razorpay test mode — no real money. UPI ID <code>success@razorpay</code> (or <code>failure@razorpay</code>), or a Razorpay test card.</p>' : ''}
       ${error ? `<p class="pay-err">✕ ${esc(error)}</p>` : ''}
       <form data-pay-form>
         <div class="pay-opts">
           ${opt('upi', '⚡', 'UPI', 'Google Pay, PhonePe, Paytm, BHIM or any UPI app')}
-          ${s.method === 'upi' ? `<div class="pay-detail">
+          ${s.method === 'upi' && payMode() === 'demo' ? `<div class="pay-detail">
             <div class="upi-apps">${UPI_APPS.map(([id, name, c]) => `<button type="button" class="upi-app ${s.app === id ? 'on' : ''}" data-upi-app="${id}" style="--c:${c}"><span>${name[0]}</span>${name}</button>`).join('')}</div>
             <label class="field"><span>or pay with a UPI ID</span><input name="vpa" placeholder="yourname@okbank" autocomplete="off" inputmode="email" value="${esc(s.vpa || '')}" /></label>
           </div>` : ''}
           ${opt('card', '💳', 'Debit / credit card', 'Visa, Mastercard, RuPay')}
-          ${s.method === 'card' ? `<div class="pay-detail card-fields">
+          ${s.method === 'card' && payMode() === 'demo' ? `<div class="pay-detail card-fields">
             <label class="field"><span>Card number</span><input name="cardno" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="23" required /></label>
             <div class="loc-fields">
               <label class="field"><span>Expiry</span><input name="exp" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5" required /></label>
@@ -98,6 +99,8 @@ const record = (method, detail, extra = {}) => ({ id: extra.id || `pay_${payMode
 async function submit(form) {
   const s = pending, f = new FormData(form);
   if (s.method === 'cod') return done({ id: uid('COD'), provider: 'cod', method: 'cod', status: 'cod', amount: s.amount, codText: s.cod, at: now() });
+  // Razorpay: card / UPI details are entered in Razorpay's own secure window, never in our page
+  if (payMode() === 'razorpay') return razorpay(s, '');
 
   let detail = '', fail = false;
   if (s.method === 'upi') {
@@ -116,7 +119,6 @@ async function submit(form) {
     fail = no.endsWith('0002');
   }
 
-  if (payMode() === 'razorpay') return razorpay(s, detail);
 
   // demo: pretend to talk to the bank / UPI app
   processing(s.method === 'upi' ? `Approve ₹${s.amount} in ${vpaOrApp(s)}…` : 'Contacting your bank…');
@@ -145,11 +147,14 @@ async function razorpay(s, detail) {
     await loadRazorpay();
     // 1. our server creates the Razorpay order (the secret key never reaches the browser)
     const r = await fetch(`${apiBase()}/api/pay/order`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ amount: s.amount, receipt: uid('RC') }) });
-    if (!r.ok) throw new Error('Could not start the payment');
+    if (!r.ok) {
+      const why = r.status === 404 || r.status === 501 ? 'Online payment isn\'t set up on this server yet — please choose cash on delivery for now.' : (await r.json().catch(() => ({}))).error || 'Could not start the payment';
+      throw new Error(why);
+    }
     const order = await r.json();
     const rzp = new window.Razorpay({
       key: P().razorpayKeyId, order_id: order.id, amount: order.amount, currency: 'INR', name: 'Beekey Medics', description: s.title,
-      method: s.method === 'upi' ? { upi: true, card: false, netbanking: false, wallet: false } : undefined,
+      prefill: { method: s.method, name: S().user?.name || '', contact: S().user?.phone ? `+91${S().user.phone}` : '' },
       theme: { color: '#1a73e8' },
       modal: { ondismiss: () => sheet('Payment cancelled — no money was deducted.') },
       handler: async (resp) => {
