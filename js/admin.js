@@ -13,12 +13,13 @@ import { adminPayouts, payoutsDue } from './earnings.js';
 import { adminProducts, pendingProducts } from './catalog.js';
 import { imageField, pickedImage } from './media.js';
 import { adminPayments, refundsToIssue } from './paylog.js';
+import { adminOverview } from './insights.js';
 
 const ADMIN_USER = 'admin';
 const ADMIN_PASS = 'beekey@2026';
 const KIND_LABEL = { doctor: 'Doctors', lab: 'Labs', shop: 'Medical shops', delivery: 'Delivery partners' };
 const STATUS_LABEL = { verified: 'Verified', pending: 'Pending', suspended: 'Suspended' };
-const state = { tab: 'pending', q: '', branch: 'kochi' };
+const state = { tab: 'overview', q: '', branch: 'kochi' };
 
 /* ───────── partner form fields (shared by "Apply to join" and the admin "Add" form) ───────── */
 export const PARTNER_FIELDS = {
@@ -181,10 +182,12 @@ export function renderAdmin() {
   const all = Object.keys(NETWORK_KINDS).flatMap((k) => net[k].filter((p) => p.status !== 'removed'));
   const count = (k) => net[k].filter((p) => p.status !== 'removed').length;
   const live = st.orders.filter((o) => o.status === 'ready' || o.status === 'picked');
-  const tabs = [['pending', '📥 Pending', apps.length], ['map', '🗺️ Live map', live.length], ...Object.keys(NETWORK_KINDS).map((k) => [k, `${ROLES[k].icon} ${KIND_LABEL[k]}`, count(k)]),
+  const tabs = [['overview', '📊 Overview', ''], ['pending', '📥 Pending', apps.length], ['map', '🗺️ Live map', live.length], ...Object.keys(NETWORK_KINDS).map((k) => [k, `${ROLES[k].icon} ${KIND_LABEL[k]}`, count(k)]),
     ['products', '💊 Medicines', pendingProducts()], ['banners', '🖼️ Banners', (st.banners || []).filter((b) => b.status === 'active').length], ['payments', '💳 Payments', refundsToIssue()], ['returns', '↩️ Returns', pendingReturns()], ['payouts', '💰 Payouts', payoutsDue()]];
   let body;
-  if (state.tab === 'pending') {
+  if (state.tab === 'overview') {
+    body = adminOverview();
+  } else if (state.tab === 'pending') {
     body = apps.length ? `<div class="row-list">${apps.map(applicationCard).join('')}</div>`
       : `<div class="empty small-empty"><div class="empty-icon">📭</div><h3>No pending applications</h3><p class="muted">“Apply to join” requests from the Partner page appear here for verification.</p></div>`;
   } else if (state.tab === 'products') {
@@ -225,7 +228,7 @@ export function renderAdmin() {
     </div>
   </section>
   <section class="wrap section dash-body">
-    <div class="tabs admin-tabs" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" class="tab ${state.tab === k ? 'on' : ''}" data-act="admin-tab" data-id="${k}">${l}<span>${n}</span></button>`).join('')}</div>
+    <div class="tabs admin-tabs" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" class="tab ${state.tab === k ? 'on' : ''}" data-act="admin-tab" data-id="${k}">${l}${n === '' ? '' : `<span>${n}</span>`}</button>`).join('')}</div>
     ${body}
     <p class="muted small admin-note">Only <b>verified</b> partners are visible to patients and can log in. Suspended partners are hidden until re-verified; removed partners stay in old order history.</p>
   </section>`;
